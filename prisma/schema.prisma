@@ -1,0 +1,209 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              Int           @id @default(autoincrement())
+  name            String
+  email           String        @unique
+  passwordHash    String        @map("password_hash")
+  role            String        @default("CUSTOMER") // CUSTOMER | STAFF | ADMIN
+  emailVerifiedAt DateTime?     @map("email_verified_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  sessions        Session[]
+  authTokens      AuthToken[]
+  staffRoles      StaffMember[]
+  tickets         Ticket[]
+  queueEvents     QueueEvent[]
+  reviews         Review[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id
+  userId    Int      @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model AuthToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  type      String    // EMAIL_VERIFY | PASSWORD_RESET
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("auth_tokens")
+}
+
+model Category {
+  id             Int             @id @default(autoincrement())
+  name           String
+  slug           String          @unique
+  sortOrder      Int             @default(0) @map("sort_order")
+  establishments Establishment[]
+
+  @@map("categories")
+}
+
+model Establishment {
+  id            Int           @id @default(autoincrement())
+  name          String
+  slug          String        @unique
+  tagline       String
+  specialty     String
+  address       String
+  neighborhood  String
+  city          String
+  distanceLabel String        @default("1,2 km") @map("distance_label")
+  rating        Float         @default(4.8)
+  reviewCount   Int           @default(0) @map("review_count")
+  codePrefix    String        @map("code_prefix")
+  isOpen        Boolean       @default(true) @map("is_open")
+  categoryId    Int           @map("category_id")
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  category Category      @relation(fields: [categoryId], references: [id])
+  staff    StaffMember[]
+  services Service[]
+  queue    Queue?
+  reviews  Review[]
+
+  @@index([categoryId])
+  @@index([city])
+  @@map("establishments")
+}
+
+model StaffMember {
+  id              Int      @id @default(autoincrement())
+  userId          Int      @map("user_id")
+  establishmentId Int      @map("establishment_id")
+  role            String   @default("ATTENDANT") // OWNER | ATTENDANT
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, establishmentId])
+  @@map("staff_members")
+}
+
+model Service {
+  id              Int      @id @default(autoincrement())
+  establishmentId Int      @map("establishment_id")
+  name            String
+  description     String
+  avgMinutes      Int      @default(15) @map("avg_minutes")
+  isReturn        Boolean  @default(false) @map("is_return")
+  active          Boolean  @default(true)
+  sortOrder       Int      @default(0) @map("sort_order")
+
+  establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  tickets       Ticket[]
+
+  @@index([establishmentId])
+  @@map("services")
+}
+
+model Queue {
+  id                  Int      @id @default(autoincrement())
+  establishmentId     Int      @unique @map("establishment_id")
+  status              String   @default("OPEN") // OPEN | PAUSED
+  maxSize             Int      @default(50) @map("max_size")
+  avgMinutesPerPerson Int      @default(12) @map("avg_minutes_per_person")
+  ticketSeq           Int      @default(0) @map("ticket_seq")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  tickets       Ticket[]
+
+  @@map("queues")
+}
+
+model Ticket {
+  id            Int       @id @default(autoincrement())
+  code          String
+  queueId       Int       @map("queue_id")
+  serviceId     Int       @map("service_id")
+  userId        Int?      @map("user_id")
+  guestName     String    @map("guest_name")
+  status        String    @default("WAITING") // WAITING | CALLED | IN_SERVICE | DONE | NO_SHOW | CANCELLED
+  onTheWay      Boolean   @default(false) @map("on_the_way")
+  notifyEnabled Boolean   @default(false) @map("notify_enabled")
+  joinedAt      DateTime  @default(now()) @map("joined_at")
+  calledAt      DateTime? @map("called_at")
+  startedAt     DateTime? @map("started_at")
+  finishedAt    DateTime? @map("finished_at")
+
+  queue      Queue        @relation(fields: [queueId], references: [id], onDelete: Cascade)
+  service    Service      @relation(fields: [serviceId], references: [id])
+  user       User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  shareLinks ShareLink[]
+  events     QueueEvent[]
+
+  @@unique([queueId, code])
+  @@index([queueId, status, joinedAt])
+  @@index([userId, status])
+  @@map("tickets")
+}
+
+model ShareLink {
+  id        Int       @id @default(autoincrement())
+  ticketId  Int       @map("ticket_id")
+  token     String    @unique
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+  @@map("share_links")
+}
+
+model QueueEvent {
+  id        Int      @id @default(autoincrement())
+  ticketId  Int      @map("ticket_id")
+  actorId   Int?     @map("actor_id")
+  type      String   // JOINED | CALLED | STARTED | FINISHED | NO_SHOW | CANCELLED | ON_THE_WAY | ADDED_WALK_IN
+  note      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  actor  User?  @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId])
+  @@map("queue_events")
+}
+
+model Review {
+  id              Int      @id @default(autoincrement())
+  userId          Int      @map("user_id")
+  establishmentId Int      @map("establishment_id")
+  stars           Int
+  comment         String?
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+
+  @@index([establishmentId])
+  @@map("reviews")
+}

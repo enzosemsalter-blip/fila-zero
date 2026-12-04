@@ -1,0 +1,17 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --fz-canvas: #eeeeee;
+  --fz-ink: #071b2b;
+  --fz-teal: #167d8d;
+  --fz-ice: #b9e4e8;
+}
+
+body {
+  background-color: var(--fz-canvas);
+  color: var(--fz-ink);
+  font-family: var(--font-inter), Inter, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
