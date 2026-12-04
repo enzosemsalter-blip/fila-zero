@@ -311,7 +311,7 @@ export function StaffDashboardClient({
 
       {/* Métricas do negócio */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <SpotlightCard tone="white" className="p-[20px] flex flex-col gap-3">
+        <SpotlightCard tone="white" interactive={false} className="p-[20px] flex flex-col gap-3">
           <p className="text-[12px] font-bold text-[rgba(7,27,43,0.68)]">
             NA FILA AGORA
           </p>
@@ -328,7 +328,7 @@ export function StaffDashboardClient({
           <QueueAvatarRow count={data.queue.waitingCount} maxShow={4} />
         </SpotlightCard>
 
-        <SpotlightCard tone="white" className="p-[20px] flex flex-col gap-3">
+        <SpotlightCard tone="white" interactive={false} className="p-[20px] flex flex-col gap-3">
           <p className="text-[12px] font-bold text-[rgba(7,27,43,0.68)]">
             ESPERA MÉDIA
           </p>
@@ -345,18 +345,28 @@ export function StaffDashboardClient({
           </p>
         </SpotlightCard>
 
-        <SpotlightCard tone="panel" className="p-[20px] flex flex-col gap-2">
-          <p className="text-[12px] font-bold text-[rgba(7,27,43,0.68)]">
-            PRÓXIMA AÇÃO
-          </p>
-          <h2 className="text-[22px] font-bold text-[#071B2B]">
-            {nextPerson ? "Pronto para atender?" : "Fila livre"}
-          </h2>
-          <p className="text-[14px] text-[rgba(7,27,43,0.68)]">
-            {nextPerson
-              ? `${nextPerson.guestName.split(" ")[0]} é a próxima. Chame pela lista abaixo.`
-              : "Assim que alguém entrar na fila, aparecerá abaixo."}
-          </p>
+        <SpotlightCard tone="panel" className="p-[20px] flex flex-col justify-between gap-3">
+          <div>
+            <p className="text-[12px] font-bold text-[rgba(7,27,43,0.68)]">
+              PRÓXIMA AÇÃO
+            </p>
+            <h2 className="text-[22px] font-bold text-[#071B2B] mt-1">
+              {nextPerson ? "Pronto para atender?" : "Fila livre"}
+            </h2>
+            <p className="text-[14px] text-[rgba(7,27,43,0.68)] mt-1">
+              {nextPerson
+                ? `${nextPerson.guestName.split(" ")[0]} é a próxima pessoa aguardando.`
+                : "Assim que alguém entrar na fila, aparecerá abaixo."}
+            </p>
+          </div>
+          {nextPerson && !activeCall && (
+            <MagneticButton
+              onClick={() => setConfirmCallTicketId(nextPerson.id)}
+              className="h-[42px] px-4 text-[13px] w-fit"
+            >
+              Chamar {nextPerson.guestName.split(" ")[0]} →
+            </MagneticButton>
+          )}
         </SpotlightCard>
       </section>
 
@@ -442,7 +452,7 @@ export function StaffDashboardClient({
                         index={index}
                       >
                         <div
-                          className={`rounded-[22px] p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-card transition-colors ${
+                          className={`rounded-[22px] p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-card hover:-translate-y-[2px] hover:shadow-card-hover transition-all duration-200 ${
                             isNext
                               ? "bg-[#DDF1F4] border-[#167D8D]"
                               : "bg-[#FFFFFF] border-[rgba(7,27,43,0.10)]"
@@ -565,7 +575,7 @@ export function StaffDashboardClient({
                 recentEvents.map((ev) => (
                   <div
                     key={ev.id}
-                    className="rounded-[18px] bg-[#FFFFFF] border border-[rgba(7,27,43,0.10)] px-4 py-3 flex items-center justify-between gap-4"
+                    className="rounded-[18px] bg-[#FFFFFF] border border-[rgba(7,27,43,0.10)] px-4 py-3 flex items-center justify-between gap-4 hover:-translate-y-[2px] hover:shadow-card transition-all duration-200"
                   >
                     <div>
                       <p className="text-[14px] font-bold text-[#071B2B]">

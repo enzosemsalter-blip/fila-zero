@@ -15,7 +15,7 @@ export default async function DemoPage() {
       <Navbar user={user} activePath="/demo" />
       <main className="w-full max-w-[1100px] mx-auto px-4 md:px-0 py-10 flex flex-col gap-6">
         <div>
-          <Badge>MODO DEMONSTRAÇÃO · TRABALHO ACADÊMICO</Badge>
+          <Badge>CONTROLE DE APRESENTAÇÃO</Badge>
           <h1 className="text-[34px] font-bold text-[#071B2B] mt-3">
             Central de Apresentação e Cenários
           </h1>
@@ -60,9 +60,6 @@ export default async function DemoPage() {
               </Link>
               <Link href="/nova-senha?token=expirado" className="hover:underline">
                 Link de senha expirado
-              </Link>
-              <Link href="/ui" className="hover:underline">
-                Design System (/ui)
               </Link>
             </div>
           </Card>

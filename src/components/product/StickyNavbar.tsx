@@ -146,7 +146,7 @@ export function StickyNavbar({
               type="button"
               onClick={openSearch}
               aria-label="Abrir busca rápida"
-              className="inline-flex items-center gap-2 h-[42px] px-3.5 rounded-[14px] bg-[#FFFFFF] border border-[rgba(7,27,43,0.14)] hover:border-[#167D8D] text-[13px] font-semibold text-[rgba(7,27,43,0.72)] hover:text-[#071B2B] transition-colors shadow-sm"
+              className="inline-flex items-center gap-2 h-[42px] px-3.5 rounded-[14px] bg-[#FFFFFF] border border-[rgba(7,27,43,0.14)] hover:border-[#167D8D] hover:-translate-y-[1px] text-[13px] font-semibold text-[rgba(7,27,43,0.72)] hover:text-[#071B2B] transition-all shadow-sm"
             >
               <Search className="size-4 text-[#167D8D]" />
               <span className="hidden lg:inline">Buscar…</span>
@@ -183,7 +183,7 @@ export function StickyNavbar({
                   </Link>
                   <Link
                     href="/criar-conta"
-                    className="inline-flex items-center justify-center h-[44px] px-5 rounded-[14px] bg-[#B9E4E8] hover:bg-[#A6DCE2] text-[#071B2B] font-semibold text-[14px] transition-colors whitespace-nowrap"
+                    className="inline-flex items-center justify-center h-[44px] px-5 rounded-[14px] bg-[#B9E4E8] hover:bg-[#A6DCE2] hover:-translate-y-[1px] text-[#071B2B] font-semibold text-[14px] transition-all whitespace-nowrap"
                   >
                     Criar conta
                   </Link>

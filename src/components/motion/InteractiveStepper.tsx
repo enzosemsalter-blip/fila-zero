@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { CheckCircle2, Clock3, MapPin } from "lucide-react";
 
 const STEPS = [
@@ -30,7 +30,7 @@ const STEPS = [
     title: "Acompanhe ao vivo",
     headline: "Chegue só quando estiver perto.",
     detail:
-      "A tela atualiza automaticamente a cada 4 segundos. Ative os avisos do navegador e compartilhe sua posição com quem quiser.",
+      "A tela atualiza automaticamente em tempo real. Ative os avisos do navegador e compartilhe sua posição com quem quiser.",
     icon: Clock3,
     previewBadge: "Atualização ao vivo",
     previewStat: "Falta 1 pessoa · Hora de ir",
@@ -42,6 +42,7 @@ export function InteractiveStepper({
 }: {
   className?: string;
 }) {
+  const prefersReduced = useReducedMotion();
   const [activeIndex, setActiveIndex] = useState(0);
   const current = STEPS[activeIndex];
   const Icon = current.icon;
@@ -62,39 +63,54 @@ export function InteractiveStepper({
         </p>
       </div>
 
-      {/* Etapas clicáveis */}
-      <div className="grid grid-cols-3 gap-3 relative">
-        {STEPS.map((step, index) => {
-          const isActive = index === activeIndex;
-          const isCompleted = index < activeIndex;
-          return (
-            <button
-              key={step.number}
-              type="button"
-              onClick={() => setActiveIndex(index)}
-              className={`group text-left sm:text-center flex flex-col items-start sm:items-center gap-2 p-2.5 rounded-[16px] transition-colors ${
-                isActive
-                  ? "bg-[#FFFFFF] border border-[#167D8D] shadow-sm"
-                  : "hover:bg-[rgba(255,255,255,0.55)] border border-transparent"
-              }`}
-            >
-              <span
-                className={`inline-flex items-center justify-center h-[30px] px-[12px] rounded-[15px] text-[13px] font-bold transition-colors ${
+      {/* Barra de progresso conectora animada + Etapas interativas */}
+      <div className="flex flex-col gap-2.5">
+        <div className="h-[3px] w-full rounded-full bg-[rgba(7,27,43,0.10)] overflow-hidden">
+          <motion.div
+            initial={false}
+            animate={{ scaleX: (activeIndex + 1) / STEPS.length }}
+            transition={{ type: "spring", stiffness: 320, damping: 30 }}
+            style={{ transformOrigin: "left" }}
+            className="h-full w-full bg-[#167D8D]"
+          />
+        </div>
+
+        <div className="grid grid-cols-3 gap-3 relative">
+          {STEPS.map((step, index) => {
+            const isActive = index === activeIndex;
+            const isCompleted = index < activeIndex;
+            return (
+              <motion.button
+                key={step.number}
+                type="button"
+                whileHover={prefersReduced ? undefined : { y: -3 }}
+                whileTap={prefersReduced ? undefined : { scale: 0.98 }}
+                onMouseEnter={() => setActiveIndex(index)}
+                onClick={() => setActiveIndex(index)}
+                className={`group text-left sm:text-center flex flex-col items-start sm:items-center gap-2 p-2.5 rounded-[16px] transition-colors ${
                   isActive
-                    ? "bg-[#071B2B] text-[#EEEEEE]"
-                    : isCompleted
-                    ? "bg-[#167D8D] text-[#EEEEEE]"
-                    : "bg-[#B9E4E8] text-[#071B2B]"
+                    ? "bg-[#FFFFFF] border border-[#167D8D] shadow-sm"
+                    : "hover:bg-[rgba(255,255,255,0.65)] border border-transparent"
                 }`}
               >
-                {step.number}
-              </span>
-              <span className="text-[13px] md:text-[14px] font-semibold text-[#071B2B] leading-snug">
-                {step.title}
-              </span>
-            </button>
-          );
-        })}
+                <span
+                  className={`inline-flex items-center justify-center h-[30px] px-[12px] rounded-[15px] text-[13px] font-bold transition-colors ${
+                    isActive
+                      ? "bg-[#071B2B] text-[#EEEEEE]"
+                      : isCompleted
+                      ? "bg-[#167D8D] text-[#EEEEEE]"
+                      : "bg-[#B9E4E8] text-[#071B2B]"
+                  }`}
+                >
+                  {step.number}
+                </span>
+                <span className="text-[13px] md:text-[14px] font-semibold text-[#071B2B] leading-snug">
+                  {step.title}
+                </span>
+              </motion.button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Prévia animada da etapa selecionada */}

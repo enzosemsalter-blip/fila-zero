@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AuthSplitShell } from "@/components/auth/AuthSplitShell";
+import { PasswordInput } from "@/components/ui/PasswordInput";
+import { MagneticButton } from "@/components/motion/MagneticButton";
 
 export default function PainelEntrarPage() {
   const router = useRouter();
@@ -80,7 +82,7 @@ export default function PainelEntrarPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="equipe@horizonte.com"
-            className="h-[46px] px-[14px] rounded-[11px] bg-[#EEEEEE] border border-[#167D8D] text-[14px] text-[#071B2B] focus:outline-none focus:ring-2 focus:ring-[#167D8D]"
+            className="h-[46px] px-[14px] rounded-[11px] bg-[#FFFFFF] border border-[#167D8D] text-[14px] text-[#071B2B] placeholder:text-[rgba(7,27,43,0.5)] focus:outline-none focus:ring-2 focus:ring-[#167D8D] transition-shadow"
           />
         </div>
 
@@ -91,24 +93,23 @@ export default function PainelEntrarPage() {
           >
             Senha
           </label>
-          <input
+          <PasswordInput
             id="password"
-            type="password"
             required
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={setPassword}
             placeholder="Digite sua senha"
-            className="h-[46px] px-[14px] rounded-[11px] bg-[#EEEEEE] border border-[#167D8D] text-[14px] text-[#071B2B] focus:outline-none focus:ring-2 focus:ring-[#167D8D]"
           />
         </div>
 
-        <button
+        <MagneticButton
           type="submit"
           disabled={loading}
-          className="h-[48px] w-full rounded-[12px] bg-[#071B2B] text-[#EEEEEE] text-[15px] font-semibold"
+          variant="primary"
+          className="h-[48px] w-full justify-center"
         >
           {loading ? "Entrando..." : "Acessar painel →"}
-        </button>
+        </MagneticButton>
 
         <div className="flex items-center justify-between flex-wrap gap-2">
           <Link

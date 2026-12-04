@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AuthSplitShell } from "@/components/auth/AuthSplitShell";
+import { PasswordInput } from "@/components/ui/PasswordInput";
+import { MagneticButton } from "@/components/motion/MagneticButton";
 
 export default function CriarContaPage() {
   const router = useRouter();
@@ -67,7 +69,7 @@ export default function CriarContaPage() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Como quer ser chamado na fila"
-            className="h-[46px] px-[14px] rounded-[11px] bg-[#EEEEEE] border border-[#167D8D] text-[14px] text-[#071B2B] placeholder:text-[rgba(7,27,43,0.5)] focus:outline-none focus:ring-2 focus:ring-[#167D8D]"
+            className="h-[46px] px-[14px] rounded-[11px] bg-[#FFFFFF] border border-[#167D8D] text-[14px] text-[#071B2B] placeholder:text-[rgba(7,27,43,0.5)] focus:outline-none focus:ring-2 focus:ring-[#167D8D] transition-shadow"
           />
         </div>
 
@@ -85,7 +87,7 @@ export default function CriarContaPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="nome@exemplo.com"
-            className="h-[46px] px-[14px] rounded-[11px] bg-[#EEEEEE] border border-[#167D8D] text-[14px] text-[#071B2B] placeholder:text-[rgba(7,27,43,0.5)] focus:outline-none focus:ring-2 focus:ring-[#167D8D]"
+            className="h-[46px] px-[14px] rounded-[11px] bg-[#FFFFFF] border border-[#167D8D] text-[14px] text-[#071B2B] placeholder:text-[rgba(7,27,43,0.5)] focus:outline-none focus:ring-2 focus:ring-[#167D8D] transition-shadow"
           />
         </div>
 
@@ -96,25 +98,24 @@ export default function CriarContaPage() {
           >
             Senha
           </label>
-          <input
+          <PasswordInput
             id="password"
-            type="password"
             required
             minLength={8}
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={setPassword}
             placeholder="Mínimo de 8 caracteres"
-            className="h-[46px] px-[14px] rounded-[11px] bg-[#EEEEEE] border border-[#167D8D] text-[14px] text-[#071B2B] placeholder:text-[rgba(7,27,43,0.5)] focus:outline-none focus:ring-2 focus:ring-[#167D8D]"
           />
         </div>
 
-        <button
+        <MagneticButton
           type="submit"
           disabled={loading}
-          className="h-[48px] w-full rounded-[12px] bg-[#071B2B] text-[#EEEEEE] text-[15px] font-semibold hover:opacity-95 transition-opacity disabled:opacity-60"
+          variant="primary"
+          className="h-[48px] w-full justify-center"
         >
           {loading ? "Criando conta..." : "Criar conta"}
-        </button>
+        </MagneticButton>
 
         <Link
           href="/entrar"

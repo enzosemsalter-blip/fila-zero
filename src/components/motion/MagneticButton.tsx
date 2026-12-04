@@ -80,7 +80,7 @@ export function MagneticButton({
     }, 600);
   }
 
-  const sharedClass = `relative overflow-hidden inline-flex items-center justify-center gap-2 rounded-[16px] text-[15px] font-semibold transition-all duration-150 select-none active:scale-[0.985] disabled:opacity-60 disabled:pointer-events-none ${VARIANT_CLASSES[variant]} ${className}`;
+  const sharedClass = `group relative overflow-hidden inline-flex items-center justify-center gap-2 rounded-[16px] text-[15px] font-semibold transition-all duration-150 select-none hover:-translate-y-[1.5px] active:scale-[0.985] disabled:opacity-60 disabled:pointer-events-none ${VARIANT_CLASSES[variant]} ${className}`;
 
   const innerContent = (
     <>

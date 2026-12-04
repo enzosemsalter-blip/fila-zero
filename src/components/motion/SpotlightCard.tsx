@@ -1,16 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 
 type CardTone = "white" | "soft" | "panel" | "active" | "dark";
 
 const TONE_CLASSES: Record<CardTone, string> = {
   white:
-    "bg-[#FFFFFF] border border-[rgba(7,27,43,0.10)] shadow-card hover:shadow-card-hover",
+    "bg-[#FFFFFF] border border-[rgba(7,27,43,0.10)] shadow-card hover:border-[#167D8D]/55 hover:shadow-card-hover",
   soft:
-    "bg-[#EBF6F8] border border-[rgba(22,125,141,0.38)] shadow-card hover:shadow-card-hover",
+    "bg-[#EBF6F8] border border-[rgba(22,125,141,0.38)] shadow-card hover:border-[#167D8D]/70 hover:shadow-card-hover",
   panel:
-    "bg-[#E2F3F5] border border-[rgba(22,125,141,0.45)] shadow-card hover:shadow-card-hover",
+    "bg-[#E2F3F5] border border-[rgba(22,125,141,0.45)] shadow-card hover:border-[#167D8D]/75 hover:shadow-card-hover",
   active:
     "bg-[#D4EEF1] border border-[#167D8D] shadow-card hover:shadow-card-hover",
   dark:
@@ -21,13 +22,16 @@ export function SpotlightCard({
   children,
   className = "",
   tone = "white",
+  interactive = true,
   spotlightColor,
 }: {
   children: React.ReactNode;
   className?: string;
   tone?: CardTone;
+  interactive?: boolean;
   spotlightColor?: string;
 }) {
+  const prefersReduced = useReducedMotion();
   const cardRef = useRef<HTMLDivElement>(null);
   const [coords, setCoords] = useState({ x: 0, y: 0, visible: false });
 
@@ -48,11 +52,22 @@ export function SpotlightCard({
   }
 
   return (
-    <div
+    <motion.div
       ref={cardRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={() => setCoords((prev) => ({ ...prev, visible: false }))}
-      className={`relative overflow-hidden rounded-[24px] p-[24px] transition-all duration-200 ${TONE_CLASSES[tone]} ${className}`}
+      whileHover={
+        interactive && !prefersReduced
+          ? {
+              y: -5,
+              transition: { type: "spring", stiffness: 360, damping: 26 },
+            }
+          : undefined
+      }
+      whileTap={
+        interactive && !prefersReduced ? { scale: 0.992 } : undefined
+      }
+      className={`relative overflow-hidden rounded-[24px] p-[24px] transition-colors duration-200 will-change-transform ${TONE_CLASSES[tone]} ${className}`}
     >
       <div
         aria-hidden="true"
@@ -63,6 +78,6 @@ export function SpotlightCard({
         }}
       />
       <div className="relative z-10 h-full">{children}</div>
-    </div>
+    </motion.div>
   );
 }

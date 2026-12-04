@@ -1,5 +1,6 @@
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/ui/Footer";
+import { PageTransition } from "@/components/motion/PageTransition";
 import { InteractiveExplorer } from "@/components/product/InteractiveExplorer";
 import { getSessionUser } from "@/lib/auth/session";
 import {
@@ -30,14 +31,16 @@ export default async function HomePage({
       <Navbar user={user} activePath="/" />
 
       <main className="w-full max-w-[1200px] mx-auto px-4 md:px-0 py-8">
-        <InteractiveExplorer
-          initialPlaces={places}
-          categories={categories}
-          cities={cities}
-          initialCategory={categoria}
-          initialCity={cidade}
-          initialQuery={q}
-        />
+        <PageTransition>
+          <InteractiveExplorer
+            initialPlaces={places}
+            categories={categories}
+            cities={cities}
+            initialCategory={categoria}
+            initialCity={cidade}
+            initialQuery={q}
+          />
+        </PageTransition>
       </main>
 
       <Footer />

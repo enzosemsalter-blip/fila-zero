@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { Eye, MapPin, Search, Star } from "lucide-react";
+import { ArrowRight, Eye, MapPin, Search, Star } from "lucide-react";
 import { Badge, LiveDot, QueueAvatarRow } from "@/components/ui/Primitives";
 import { BlurText } from "@/components/motion/BlurText";
 import { CountUp } from "@/components/motion/CountUp";
@@ -49,6 +49,13 @@ export interface ExplorerCategory {
   slug: string;
 }
 
+type SortKey = "wait" | "rating" | "distance";
+
+function parseDistanceKm(label: string): number {
+  const num = parseFloat(label.replace(",", ".").replace(/[^\d.]/g, ""));
+  return Number.isFinite(num) ? num : 999;
+}
+
 export function InteractiveExplorer({
   initialPlaces,
   categories,
@@ -67,11 +74,12 @@ export function InteractiveExplorer({
   const [query, setQuery] = useState(initialQuery);
   const [city, setCity] = useState(initialCity);
   const [category, setCategory] = useState(initialCategory);
+  const [sortBy, setSortBy] = useState<SortKey>("wait");
   const [peekPlace, setPeekPlace] = useState<ExplorerEstablishment | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return initialPlaces.filter((p) => {
+    const list = initialPlaces.filter((p) => {
       if (city && city !== "Todas" && p.city !== city) return false;
       if (category && category !== "todas" && p.category.slug !== category) {
         return false;
@@ -84,9 +92,20 @@ export function InteractiveExplorer({
         p.services.some((s) => s.name.toLowerCase().includes(q))
       );
     });
-  }, [initialPlaces, query, city, category]);
 
-  const featured = filtered.find((p) => p.queueStatus === "OPEN") ?? filtered[0] ?? null;
+    return [...list].sort((a, b) => {
+      if (a.queueStatus === "OPEN" && b.queueStatus !== "OPEN") return -1;
+      if (a.queueStatus !== "OPEN" && b.queueStatus === "OPEN") return 1;
+      if (sortBy === "rating") return b.rating - a.rating;
+      if (sortBy === "distance") {
+        return parseDistanceKm(a.distanceLabel) - parseDistanceKm(b.distanceLabel);
+      }
+      return a.estimatedWait - b.estimatedWait;
+    });
+  }, [initialPlaces, query, city, category, sortBy]);
+
+  const featured =
+    filtered.find((p) => p.queueStatus === "OPEN") ?? filtered[0] ?? null;
   const others = filtered.filter((p) => p.id !== featured?.id);
 
   const totalOpen = useMemo(
@@ -200,16 +219,17 @@ export function InteractiveExplorer({
 
             <div className="md:col-span-2">
               <MagneticButton type="submit" className="w-full h-[56px] px-4">
-                Buscar filas →
+                <span>Buscar filas</span>
+                <ArrowRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" />
               </MagneticButton>
             </div>
           </form>
         </div>
       </section>
 
-      {/* Explorar por categoria com pílula deslizante layoutId */}
-      <section className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+      {/* Explorar por categoria + Ordenação 1-clique */}
+      <section className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-[19px] font-semibold text-[#071B2B]">
             Explorar por categoria
           </h2>
@@ -219,31 +239,65 @@ export function InteractiveExplorer({
           </span>
         </div>
 
-        <div className="flex flex-wrap gap-[8px]">
-          {[{ id: 0, name: "Todas", slug: "todas" }, ...categories].map((cat) => {
-            const active = category === cat.slug;
-            return (
-              <button
-                key={cat.slug}
-                type="button"
-                onClick={() => setCategory(cat.slug)}
-                className={`relative h-[36px] px-[16px] rounded-[18px] text-[13px] font-semibold transition-colors ${
-                  active
-                    ? "text-[#EEEEEE]"
-                    : "bg-[#E5F4F6] text-[#071B2B] hover:bg-[#B9E4E8]"
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="home-category-pill"
-                    transition={{ type: "spring", stiffness: 400, damping: 32 }}
-                    className="absolute inset-0 rounded-[18px] bg-[#071B2B] -z-10"
-                  />
-                )}
-                {cat.name}
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap items-center gap-3 justify-between lg:justify-end">
+          <div className="flex flex-wrap gap-[8px]">
+            {[{ id: 0, name: "Todas", slug: "todas" }, ...categories].map(
+              (cat) => {
+                const active = category === cat.slug;
+                return (
+                  <motion.button
+                    key={cat.slug}
+                    type="button"
+                    whileHover={{ y: -2 }}
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => setCategory(cat.slug)}
+                    className={`relative h-[36px] px-[16px] rounded-[18px] text-[13px] font-semibold transition-colors ${
+                      active
+                        ? "text-[#EEEEEE]"
+                        : "bg-[#E5F4F6] text-[#071B2B] hover:bg-[#B9E4E8]"
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="home-category-pill"
+                        transition={{
+                          type: "spring",
+                          stiffness: 400,
+                          damping: 32,
+                        }}
+                        className="absolute inset-0 rounded-[18px] bg-[#071B2B] -z-10"
+                      />
+                    )}
+                    {cat.name}
+                  </motion.button>
+                );
+              }
+            )}
+          </div>
+
+          <div className="inline-flex items-center gap-1 p-1 rounded-[14px] bg-[#FFFFFF] border border-[rgba(7,27,43,0.10)] shadow-sm">
+            {[
+              { id: "wait" as const, label: "Menor espera" },
+              { id: "rating" as const, label: "Melhor avaliados" },
+              { id: "distance" as const, label: "Mais perto" },
+            ].map((opt) => {
+              const selected = sortBy === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setSortBy(opt.id)}
+                  className={`h-[30px] px-3 rounded-[10px] text-[12px] font-semibold transition-colors ${
+                    selected
+                      ? "bg-[#E5F4F6] text-[#071B2B]"
+                      : "text-[rgba(7,27,43,0.65)] hover:text-[#071B2B]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 
@@ -257,7 +311,13 @@ export function InteractiveExplorer({
             >
               <div className="flex flex-col gap-[14px]">
                 <div className="flex items-center justify-between gap-2">
-                  <Badge>MENOR ESPERA</Badge>
+                  <Badge>
+                    {sortBy === "rating"
+                      ? "MELHOR AVALIADO"
+                      : sortBy === "distance"
+                      ? "MAIS PERTO"
+                      : "MENOR ESPERA"}
+                  </Badge>
                   <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#071B2B]">
                     {featured.queueStatus === "OPEN" && featured.isOpen ? (
                       <>
@@ -271,9 +331,12 @@ export function InteractiveExplorer({
                 </div>
 
                 <div>
-                  <h3 className="text-[24px] font-bold text-[#071B2B]">
+                  <Link
+                    href={`/lugar/${featured.slug}`}
+                    className="text-[24px] font-bold text-[#071B2B] hover:text-[#167D8D] transition-colors inline-block"
+                  >
                     {featured.name}
-                  </h3>
+                  </Link>
                   <p className="text-[15px] text-[rgba(7,27,43,0.68)]">
                     {featured.specialty} · {featured.neighborhood} ·{" "}
                     {featured.distanceLabel}
@@ -318,7 +381,8 @@ export function InteractiveExplorer({
                   href={`/lugar/${featured.slug}`}
                   className="h-[52px] w-full sm:w-[230px] px-6"
                 >
-                  Ver fila e serviços →
+                  <span>Ver fila e serviços</span>
+                  <ArrowRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </MagneticButton>
               </div>
             </SpotlightCard>
@@ -354,7 +418,7 @@ export function InteractiveExplorer({
         </div>
       </section>
 
-      {/* Outros estabelecimentos com AnimatedList + Drawer Espiar fila */}
+      {/* Outros estabelecimentos com AnimatedList + hover lift + Drawer Espiar fila */}
       {others.length > 0 && (
         <section className="flex flex-col gap-4 pt-1">
           <div className="flex items-center justify-between">
@@ -363,9 +427,10 @@ export function InteractiveExplorer({
             </h2>
             <Link
               href="/buscar?cidade=Todas"
-              className="text-[14px] font-semibold text-[#167D8D] hover:underline"
+              className="group inline-flex items-center gap-1 text-[14px] font-semibold text-[#167D8D] hover:underline"
             >
-              Ver todos →
+              <span>Ver todos</span>
+              <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
             </Link>
           </div>
 
@@ -390,9 +455,12 @@ export function InteractiveExplorer({
                       </span>
                     </div>
 
-                    <h3 className="text-[20px] font-bold text-[#071B2B]">
+                    <Link
+                      href={`/lugar/${place.slug}`}
+                      className="text-[20px] font-bold text-[#071B2B] hover:text-[#167D8D] transition-colors inline-block"
+                    >
                       {place.name}
-                    </h3>
+                    </Link>
                     <p className="text-[14px] text-[rgba(7,27,43,0.68)] mt-1">
                       {place.specialty} · {place.neighborhood} ·{" "}
                       {place.distanceLabel}
@@ -426,9 +494,10 @@ export function InteractiveExplorer({
                       </button>
                       <Link
                         href={`/lugar/${place.slug}`}
-                        className="inline-flex items-center justify-center h-[40px] px-3.5 rounded-[12px] bg-[#FFFFFF] border border-[#167D8D] text-[13px] font-semibold text-[#071B2B] hover:bg-[#B9E4E8] transition-colors"
+                        className="group inline-flex items-center justify-center gap-1 h-[40px] px-3.5 rounded-[12px] bg-[#FFFFFF] border border-[#167D8D] text-[13px] font-semibold text-[#071B2B] hover:bg-[#B9E4E8] transition-colors"
                       >
-                        Ver fila →
+                        <span>Ver fila</span>
+                        <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
                       </Link>
                     </div>
                   </div>

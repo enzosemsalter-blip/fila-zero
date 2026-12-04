@@ -186,22 +186,36 @@ export function LiveQueueTracker({
     }
   }
 
-  async function handleAdvanceDemo() {
+  async function handleToggleNotify() {
     if (!ticket) return;
-    setBusy("demo");
+    setBusy("notify");
     try {
-      const res = await fetch("/api/demo/advance", {
+      const nextEnabled = !ticket.notifyEnabled;
+      if (
+        nextEnabled &&
+        typeof window !== "undefined" &&
+        "Notification" in window &&
+        Notification.permission === "default"
+      ) {
+        await Notification.requestPermission().catch(() => "default");
+      }
+
+      const res = await fetch(`/api/tickets/${ticket.id}/notify`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: ticket.establishment.slug }),
+        body: JSON.stringify({ enabled: nextEnabled }),
       });
-      const data = await res.json();
-      toast({
-        title: "Fila atualizada (demo)",
-        description: data.message ?? "Avanço registrado no SQLite.",
-        variant: "info",
-      });
-      await poll(false);
+
+      if (res.ok) {
+        toast({
+          title: nextEnabled ? "Avisos ativados!" : "Avisos pausados",
+          description: nextEnabled
+            ? "Você será avisado quando sua vez estiver perto."
+            : "Alertas visuais do navegador desativados.",
+          variant: nextEnabled ? "success" : "info",
+        });
+        await poll(false);
+      }
     } finally {
       setBusy(null);
     }
@@ -281,7 +295,11 @@ export function LiveQueueTracker({
     return (
       <div className="flex flex-col gap-5">
         <ConnectionBanner hasError={fetchError} />
-        <SpotlightCard tone="white" className="max-w-[660px] flex flex-col gap-4">
+        <SpotlightCard
+          tone="white"
+          interactive={false}
+          className="max-w-[660px] flex flex-col gap-4"
+        >
           <Badge className="w-fit">SUA FILA</Badge>
           <h1 className="text-[32px] font-bold text-[#071B2B]">
             Nenhuma fila ativa
@@ -328,7 +346,11 @@ export function LiveQueueTracker({
     return (
       <div className="flex flex-col gap-5">
         <ConnectionBanner hasError={fetchError} />
-        <SpotlightCard tone="panel" className="max-w-[680px] flex flex-col gap-4">
+        <SpotlightCard
+          tone="panel"
+          interactive={false}
+          className="max-w-[680px] flex flex-col gap-4"
+        >
           <Badge className="w-fit">
             {ticket.status === "NO_SHOW" ? "AUSÊNCIA REGISTRADA" : "FILA ENCERRADA"}
           </Badge>
@@ -374,6 +396,7 @@ export function LiveQueueTracker({
         >
           <SpotlightCard
             tone="active"
+            interactive={false}
             className="max-w-[780px] flex flex-col gap-5 p-7 md:p-9"
           >
             <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -436,20 +459,10 @@ export function LiveQueueTracker({
             <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
               <Link
                 href={`/lugar/${ticket.establishment.slug}`}
-                className="text-[14px] font-semibold text-[#071B2B] underline underline-offset-4"
+                className="text-[14px] font-semibold text-[#071B2B] hover:text-[#167D8D] underline underline-offset-4 transition-colors"
               >
                 Ver orientações do estabelecimento
               </Link>
-              <button
-                type="button"
-                onClick={handleAdvanceDemo}
-                disabled={busy === "demo"}
-                className="text-[14px] font-semibold text-[#167D8D] underline underline-offset-4"
-              >
-                {busy === "demo"
-                  ? "Avançando..."
-                  : "Simular próximo passo (demo)"}
-              </button>
             </div>
           </SpotlightCard>
         </motion.div>
@@ -520,6 +533,7 @@ export function LiveQueueTracker({
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-[28px] items-start">
         <SpotlightCard
           tone="white"
+          interactive={false}
           className="lg:col-span-5 flex flex-col gap-4"
         >
           <div className="flex items-start justify-between gap-2">
@@ -560,7 +574,7 @@ export function LiveQueueTracker({
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between text-[12px]">
               <span className="inline-flex items-center gap-2 font-semibold text-[#071B2B]">
-                <LiveDot /> Atualizado agora (a cada 4s)
+                <LiveDot /> Atualizado agora
               </span>
             </div>
             <LinearProgress progress={cycleProgress} />
@@ -580,27 +594,35 @@ export function LiveQueueTracker({
                 : "Estou a caminho →"}
             </MagneticButton>
 
-            <Link
-              href="/minha-fila/avisos"
-              className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#071B2B] hover:text-[#167D8D]"
-            >
-              <Bell className="size-4 text-[#167D8D]" />
-              {ticket.notifyEnabled ? "Avisos ativados" : "Ativar avisos"}
-            </Link>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-5 pt-2 border-t border-[rgba(7,27,43,0.08)]">
             <button
               type="button"
-              onClick={handleAdvanceDemo}
-              disabled={busy === "demo"}
-              className="text-[13px] font-semibold text-[#167D8D] underline underline-offset-4 text-left"
+              onClick={handleToggleNotify}
+              disabled={busy === "notify"}
+              className={`inline-flex items-center gap-1.5 h-[50px] px-4 rounded-[14px] border text-[13px] font-semibold transition-all hover:-translate-y-[1px] ${
+                ticket.notifyEnabled
+                  ? "bg-[#E5F4F6] border-[#167D8D] text-[#071B2B]"
+                  : "bg-[#FFFFFF] border-[rgba(7,27,43,0.14)] text-[#071B2B] hover:border-[#167D8D]"
+              }`}
             >
-              {busy === "demo" ? "Avançando fila..." : "Simular avanço da fila"}
+              <Bell className="size-4 text-[#167D8D]" />
+              {busy === "notify"
+                ? "Salvando..."
+                : ticket.notifyEnabled
+                ? "✓ Avisos ativos"
+                : "Avisar quando estiver perto"}
             </button>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-[rgba(7,27,43,0.08)]">
+            <Link
+              href="/minha-fila/avisos"
+              className="text-[13px] font-semibold text-[#071B2B] hover:text-[#167D8D] transition-colors"
+            >
+              Personalizar alertas
+            </Link>
             <Link
               href="/minha-fila/opcoes"
-              className="text-[13px] font-semibold text-[rgba(7,27,43,0.68)] underline underline-offset-4"
+              className="text-[13px] font-semibold text-[rgba(7,27,43,0.68)] hover:text-[#071B2B] underline underline-offset-4 transition-colors"
             >
               Opções da fila
             </Link>
@@ -611,6 +633,7 @@ export function LiveQueueTracker({
         <div className="lg:col-span-7">
           <SpotlightCard
             tone="panel"
+            interactive={false}
             className="p-[24px] md:p-[28px] flex flex-col gap-6"
           >
             <div className="flex items-center justify-between text-[12px] font-bold">

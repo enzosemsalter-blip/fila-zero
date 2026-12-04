@@ -4,6 +4,7 @@ import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/ui/Footer";
 import { Badge, Card } from "@/components/ui/Primitives";
 import { StaffDashboardClient } from "@/components/painel/StaffDashboardClient";
+import { PageTransition } from "@/components/motion/PageTransition";
 import { getSessionUser } from "@/lib/auth/session";
 import { getEstablishmentDashboard } from "@/lib/queue/service";
 
@@ -62,7 +63,9 @@ export default async function PainelPage() {
     <>
       <Navbar user={user} activePath="/painel" />
       <main className="w-full max-w-[1200px] mx-auto px-4 md:px-0 py-8">
-        <StaffDashboardClient initialData={dashboard} />
+        <PageTransition>
+          <StaffDashboardClient initialData={dashboard} />
+        </PageTransition>
       </main>
       <Footer />
     </>

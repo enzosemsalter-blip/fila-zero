@@ -1,6 +1,7 @@
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/ui/Footer";
 import { LiveQueueTracker } from "@/components/fila/LiveQueueTracker";
+import { PageTransition } from "@/components/motion/PageTransition";
 import { getGuestTicketId, getSessionUser } from "@/lib/auth/session";
 import { findLatestTicketForViewer } from "@/lib/queue/service";
 
@@ -21,7 +22,9 @@ export default async function MinhaFilaPage() {
     <>
       <Navbar user={user} activePath="/minha-fila" />
       <main className="w-full max-w-[1200px] mx-auto px-4 md:px-0 py-8">
-        <LiveQueueTracker initialTicket={ticket} />
+        <PageTransition>
+          <LiveQueueTracker initialTicket={ticket} />
+        </PageTransition>
       </main>
       <Footer />
     </>

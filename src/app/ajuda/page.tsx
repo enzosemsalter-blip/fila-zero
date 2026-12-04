@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/ui/Footer";
 import { Badge } from "@/components/ui/Primitives";
@@ -73,12 +72,6 @@ export default async function AjudaPage() {
           <MagneticButton href="/" className="h-[48px] px-6">
             Voltar ao início
           </MagneticButton>
-          <Link
-            href="/demo"
-            className="text-[14px] font-semibold text-[#167D8D] hover:underline"
-          >
-            Abrir central de demonstração →
-          </Link>
         </div>
       </main>
       <Footer />

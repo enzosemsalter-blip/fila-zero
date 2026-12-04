@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/ui/Footer";
-import { Badge, Card } from "@/components/ui/Primitives";
+import { Badge } from "@/components/ui/Primitives";
+import { PageTransition } from "@/components/motion/PageTransition";
+import { SpotlightCard } from "@/components/motion/SpotlightCard";
+import { CountUp } from "@/components/motion/CountUp";
+import { MagneticButton } from "@/components/motion/MagneticButton";
 import { getSessionUser } from "@/lib/auth/session";
 import {
   listCategories,
@@ -28,7 +32,8 @@ export default async function BuscarPage({
     <>
       <Navbar user={user} activePath="/buscar" />
 
-      <main className="w-full max-w-[1200px] mx-auto px-4 md:px-0 py-8 flex flex-col gap-6">
+      <main className="w-full max-w-[1200px] mx-auto px-4 md:px-0 py-8">
+        <PageTransition className="flex flex-col gap-6">
         <div className="flex items-center gap-2 text-[14px] text-[rgba(7,27,43,0.68)]">
           <Link href="/" className="font-semibold text-[#071B2B] hover:underline">
             Início
@@ -50,7 +55,7 @@ export default async function BuscarPage({
               name="q"
               defaultValue={q}
               placeholder="Ex.: Clínica Horizonte, corte, retorno..."
-              className="w-full h-[48px] px-4 rounded-[14px] bg-[#EEEEEE] border border-[#167D8D] text-[15px] text-[#071B2B] focus:outline-none"
+              className="w-full h-[48px] px-4 rounded-[14px] bg-[#FFFFFF] border border-[#167D8D] text-[15px] text-[#071B2B] placeholder:text-[rgba(7,27,43,0.45)] focus:outline-none focus:ring-2 focus:ring-[#167D8D] transition-shadow"
             />
           </div>
           <div className="md:col-span-3">
@@ -60,7 +65,7 @@ export default async function BuscarPage({
             <select
               name="cidade"
               defaultValue={cidade}
-              className="w-full h-[48px] px-3 rounded-[14px] bg-[#EEEEEE] border border-[#167D8D] text-[15px] font-semibold text-[#071B2B]"
+              className="w-full h-[48px] px-3 rounded-[14px] bg-[#FFFFFF] border border-[#167D8D] text-[15px] font-semibold text-[#071B2B] focus:outline-none focus:ring-2 focus:ring-[#167D8D] transition-shadow"
             >
               <option value="Todas">Todas</option>
               {cities.map((c) => (
@@ -77,7 +82,7 @@ export default async function BuscarPage({
             <select
               name="categoria"
               defaultValue={categoria}
-              className="w-full h-[48px] px-3 rounded-[14px] bg-[#EEEEEE] border border-[#167D8D] text-[15px] font-semibold text-[#071B2B]"
+              className="w-full h-[48px] px-3 rounded-[14px] bg-[#FFFFFF] border border-[#167D8D] text-[15px] font-semibold text-[#071B2B] focus:outline-none focus:ring-2 focus:ring-[#167D8D] transition-shadow"
             >
               <option value="todas">Todas</option>
               {categories.map((cat) => (
@@ -88,12 +93,13 @@ export default async function BuscarPage({
             </select>
           </div>
           <div className="md:col-span-2">
-            <button
+            <MagneticButton
               type="submit"
-              className="w-full h-[48px] rounded-[14px] bg-[#071B2B] text-[#EEEEEE] text-[15px] font-semibold"
+              variant="primary"
+              className="w-full h-[48px] rounded-[14px] justify-center"
             >
               Buscar filas →
-            </button>
+            </MagneticButton>
           </div>
         </form>
 
@@ -111,9 +117,9 @@ export default async function BuscarPage({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {results.map((place) => (
-                <Card
+                <SpotlightCard
                   key={place.id}
-                  tone={place.queueStatus === "OPEN" ? "soft" : "base"}
+                  tone={place.queueStatus === "OPEN" ? "soft" : "white"}
                   className="flex flex-col justify-between gap-4"
                 >
                   <div>
@@ -130,7 +136,9 @@ export default async function BuscarPage({
                     </h2>
                     <p className="text-[14px] text-[rgba(7,27,43,0.68)] mt-1">
                       {place.specialty} · {place.neighborhood} ·{" "}
-                      {place.waitingCount}{" "}
+                      <span className="tabular-nums font-semibold text-[#071B2B]">
+                        {place.waitingCount}
+                      </span>{" "}
                       {place.waitingCount === 1
                         ? "pessoa à frente"
                         : "pessoas à frente"}
@@ -138,22 +146,29 @@ export default async function BuscarPage({
                   </div>
 
                   <div className="flex items-center justify-between gap-3 pt-2">
-                    <span className="text-[18px] font-bold text-[#167D8D]">
-                      ~{place.estimatedWait} min
-                    </span>
-                    <Link
+                    <CountUp
+                      value={place.estimatedWait}
+                      prefix="~"
+                      suffix=" min"
+                      className="text-[18px] font-bold text-[#167D8D]"
+                    />
+                    <MagneticButton
                       href={`/lugar/${place.slug}`}
-                      className="inline-flex items-center justify-center h-[46px] px-5 rounded-[14px] bg-[#071B2B] text-[#EEEEEE] text-[14px] font-semibold"
+                      className="h-[46px] px-5 text-[14px]"
                     >
                       Ver fila e serviços →
-                    </Link>
+                    </MagneticButton>
                   </div>
-                </Card>
+                </SpotlightCard>
               ))}
             </div>
           </>
         ) : (
-          <Card tone="base" className="max-w-[560px] flex flex-col gap-4">
+          <SpotlightCard
+            tone="white"
+            interactive={false}
+            className="max-w-[560px] flex flex-col gap-4"
+          >
             <Badge className="w-fit">BUSCA</Badge>
             <h1 className="text-[28px] font-bold text-[#071B2B]">
               Nenhuma fila encontrada
@@ -162,21 +177,23 @@ export default async function BuscarPage({
               Tente buscar outro serviço ou local.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
-              <Link
+              <MagneticButton
                 href="/buscar?cidade=Todas"
-                className="inline-flex items-center justify-center h-[46px] px-5 rounded-[14px] bg-[#071B2B] text-[#EEEEEE] text-[14px] font-semibold"
+                className="h-[46px] px-5 text-[14px]"
               >
                 Alterar busca
-              </Link>
-              <Link
+              </MagneticButton>
+              <MagneticButton
                 href="/"
-                className="inline-flex items-center justify-center h-[46px] px-5 rounded-[14px] bg-[#EEEEEE] border border-[#167D8D] text-[#071B2B] text-[14px] font-semibold"
+                variant="secondary"
+                className="h-[46px] px-5 text-[14px]"
               >
                 Voltar ao início
-              </Link>
+              </MagneticButton>
             </div>
-          </Card>
+          </SpotlightCard>
         )}
+        </PageTransition>
       </main>
 
       <Footer />

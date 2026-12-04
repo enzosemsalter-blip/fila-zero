@@ -9,9 +9,7 @@ import {
   Compass,
   HelpCircle,
   LayoutDashboard,
-  Palette,
   Search,
-  Sparkles,
   X,
 } from "lucide-react";
 
@@ -58,25 +56,11 @@ const QUICK_ACTIONS: QuickAction[] = [
     icon: Compass,
   },
   {
-    id: "demo",
-    label: "Modo demonstração",
-    hint: "Avançar fila e testar cenários",
-    href: "/demo",
-    icon: Sparkles,
-  },
-  {
     id: "ajuda",
     label: "Central de ajuda",
     hint: "Perguntas frequentes",
     href: "/ajuda",
     icon: HelpCircle,
-  },
-  {
-    id: "ui",
-    label: "Design System (/ui)",
-    hint: "Componentes e animações",
-    href: "/ui",
-    icon: Palette,
   },
 ];
 
