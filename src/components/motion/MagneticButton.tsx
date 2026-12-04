@@ -7,9 +7,9 @@ type Variant = "primary" | "secondary" | "ice" | "ghost";
 
 const VARIANT_CLASSES: Record<Variant, string> = {
   primary:
-    "bg-[#071B2B] text-[#EEEEEE] hover:bg-[#0D2A42] shadow-sm",
+    "bg-[#071B2B] text-[#FFFFFF] hover:bg-[#0D2A42] shadow-[0_2px_10px_rgba(7,27,43,0.16)] hover:shadow-[0_6px_18px_rgba(7,27,43,0.22)]",
   secondary:
-    "bg-[#FFFFFF] border border-[#167D8D] text-[#071B2B] hover:bg-[#E5F4F6]",
+    "bg-[#FFFFFF] border border-[#167D8D] text-[#071B2B] hover:bg-[#E5F4F6] shadow-sm",
   ice:
     "bg-[#B9E4E8] text-[#071B2B] hover:bg-[#A6DCE2]",
   ghost:
@@ -80,7 +80,7 @@ export function MagneticButton({
     }, 600);
   }
 
-  const sharedClass = `group relative overflow-hidden inline-flex items-center justify-center gap-2 rounded-[16px] text-[15px] font-semibold transition-all duration-150 select-none hover:-translate-y-[1.5px] active:scale-[0.985] disabled:opacity-60 disabled:pointer-events-none ${VARIANT_CLASSES[variant]} ${className}`;
+  const sharedClass = `group relative overflow-hidden inline-flex items-center justify-center gap-2 rounded-[16px] text-[15px] font-semibold transition-all duration-150 select-none hover:-translate-y-[1.5px] active:translate-y-[1px] active:scale-[0.985] disabled:opacity-60 disabled:pointer-events-none ${VARIANT_CLASSES[variant]} ${className}`;
 
   const innerContent = (
     <>

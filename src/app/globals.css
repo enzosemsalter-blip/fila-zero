@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  --fz-canvas: #f2f4f5;
+  --fz-canvas: #f5f7f8;
   --fz-surface: #ffffff;
   --fz-ink: #071b2b;
   --fz-teal: #167d8d;
@@ -18,6 +18,7 @@ body {
   background-color: var(--fz-canvas);
   color: var(--fz-ink);
   font-family: var(--font-inter), Inter, system-ui, -apple-system, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
 }
 

@@ -325,7 +325,12 @@ export function StaffDashboardClient({
               {data.queue.waitingCount === 1 ? "pessoa" : "pessoas"}
             </Badge>
           </div>
-          <QueueAvatarRow count={data.queue.waitingCount} maxShow={4} />
+          <QueueAvatarRow
+            count={data.queue.waitingCount}
+            maxShow={4}
+            numbered={false}
+            size="md"
+          />
         </SpotlightCard>
 
         <SpotlightCard tone="white" interactive={false} className="p-[20px] flex flex-col gap-3">
@@ -401,8 +406,8 @@ export function StaffDashboardClient({
                     onClick={() => setActiveTab(tab.id)}
                     className={`relative h-[36px] px-3.5 rounded-[12px] text-[13px] font-semibold inline-flex items-center gap-2 transition-colors ${
                       selected
-                        ? "text-[#EEEEEE]"
-                        : "text-[rgba(7,27,43,0.72)] hover:text-[#071B2B]"
+                        ? "text-[#FFFFFF]"
+                        : "text-[rgba(7,27,43,0.68)] hover:text-[#071B2B]"
                     }`}
                   >
                     {selected && (
@@ -413,10 +418,10 @@ export function StaffDashboardClient({
                           stiffness: 400,
                           damping: 32,
                         }}
-                        className="absolute inset-0 rounded-[12px] bg-[#071B2B] -z-10"
+                        className="absolute inset-0 rounded-[12px] bg-[#071B2B] z-0"
                       />
                     )}
-                    {tab.label}
+                    <span className="relative z-10">{tab.label}</span>
                   </button>
                 );
               })}

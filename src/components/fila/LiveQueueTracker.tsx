@@ -13,6 +13,7 @@ import {
   Volume2,
 } from "lucide-react";
 import { Badge, LiveDot } from "@/components/ui/Primitives";
+import { QueueAvatar } from "@/components/ui/QueueAvatar";
 import { ConnectionBanner } from "@/components/ui/ConnectionBanner";
 import { CountUp } from "@/components/motion/CountUp";
 import { SpotlightCard } from "@/components/motion/SpotlightCard";
@@ -651,46 +652,39 @@ export function LiveQueueTracker({
 
               <div className="h-[3px] flex-1 min-w-[20px] bg-[rgba(22,125,141,0.35)]" />
 
-              <AnimatedList className="flex items-center gap-2">
+              <AnimatedList className="flex items-center gap-2.5">
                 {Array.from({ length: visibleWaiters }).map((_, i) => (
                   <AnimatedListItem
                     key={`waiter-${i}`}
                     itemKey={`waiter-${i}`}
                     index={i}
-                    className="flex flex-col items-center gap-1.5 shrink-0 w-[44px]"
+                    className="flex flex-col items-center gap-1.5 shrink-0"
                   >
-                    <img
-                      src="/assets/pessoa-na-fila.svg"
-                      alt="Pessoa"
-                      width={32}
-                      height={40}
+                    <QueueAvatar
+                      index={i}
+                      size="md"
+                      showPosition={i + 1}
+                      label={`Pessoa ${i + 1} à frente`}
                     />
-                    <span className="text-[11px] text-[rgba(7,27,43,0.68)]">
-                      Pessoa
-                    </span>
                   </AnimatedListItem>
                 ))}
               </AnimatedList>
 
               {ticket.peopleAhead > 4 && (
-                <Badge>+{ticket.peopleAhead - 4}</Badge>
+                <span className="inline-flex items-center justify-center h-9 px-2.5 rounded-full bg-[#B9E4E8] text-[12px] font-bold text-[#071B2B] tabular-nums shrink-0">
+                  +{ticket.peopleAhead - 4}
+                </span>
               )}
 
-              <div className="h-[3px] flex-1 min-w-[20px] bg-[#167D8D]" />
+              <div className="h-[3px] flex-1 min-w-[20px] rounded-full bg-gradient-to-r from-[#B9E4E8] to-[#167D8D]" />
 
-              <div className="relative flex flex-col items-center gap-1.5 shrink-0 w-[56px]">
+              <div className="relative flex flex-col items-center gap-1.5 shrink-0">
                 <span
                   aria-hidden="true"
-                  className="animate-pulse-ring absolute top-1 size-[44px] rounded-[16px] bg-[#167D8D]/25"
+                  className="animate-pulse-ring absolute top-0 size-12 rounded-full bg-[#167D8D]/25"
                 />
-                <img
-                  src="/assets/avatar-voce.svg"
-                  alt="Você"
-                  width={44}
-                  height={48}
-                  className="relative z-10"
-                />
-                <span className="text-[12px] font-bold text-[#071B2B]">
+                <QueueAvatar isYou size="lg" label="Sua posição na fila" />
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#071B2B] text-[#FFFFFF] text-[11px] font-bold tracking-tight">
                   Você
                 </span>
               </div>

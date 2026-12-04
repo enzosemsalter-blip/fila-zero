@@ -9,7 +9,7 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        canvas: "#F2F4F5",
+        canvas: "#F5F7F8",
         surface: "#FFFFFF",
         ink: {
           DEFAULT: "#071B2B",
@@ -41,9 +41,11 @@ const config: Config = {
         input: "11px",
       },
       boxShadow: {
-        card: "0 1px 2px rgba(7, 27, 43, 0.04), 0 8px 24px -12px rgba(7, 27, 43, 0.08)",
+        card: "0 1px 2px rgba(7, 27, 43, 0.04), 0 8px 24px -12px rgba(7, 27, 43, 0.07)",
         "card-hover":
-          "0 2px 6px rgba(7, 27, 43, 0.06), 0 18px 36px -14px rgba(22, 125, 141, 0.16)",
+          "0 4px 12px rgba(7, 27, 43, 0.06), 0 20px 40px -14px rgba(22, 125, 141, 0.16)",
+        pill:
+          "0 8px 30px -6px rgba(7, 27, 43, 0.08), 0 1px 3px rgba(7, 27, 43, 0.05)",
         dialog:
           "0 12px 36px -8px rgba(7, 27, 43, 0.18), 0 2px 8px rgba(7, 27, 43, 0.08)",
       },

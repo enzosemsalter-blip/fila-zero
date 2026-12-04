@@ -3,7 +3,18 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ArrowRight, Eye, MapPin, Search, Star } from "lucide-react";
+import {
+  ArrowRight,
+  Eye,
+  FileText,
+  LayoutGrid,
+  MapPin,
+  Scissors,
+  Search,
+  Star,
+  Stethoscope,
+  UtensilsCrossed,
+} from "lucide-react";
 import { Badge, LiveDot, QueueAvatarRow } from "@/components/ui/Primitives";
 import { BlurText } from "@/components/motion/BlurText";
 import { CountUp } from "@/components/motion/CountUp";
@@ -54,6 +65,15 @@ type SortKey = "wait" | "rating" | "distance";
 function parseDistanceKm(label: string): number {
   const num = parseFloat(label.replace(",", ".").replace(/[^\d.]/g, ""));
   return Number.isFinite(num) ? num : 999;
+}
+
+function CategoryIcon({ slug, active }: { slug: string; active: boolean }) {
+  const cls = `size-3.5 shrink-0 ${active ? "text-[#B9E4E8]" : "text-[#167D8D]"}`;
+  if (slug === "saude") return <Stethoscope className={cls} />;
+  if (slug === "beleza") return <Scissors className={cls} />;
+  if (slug === "alimentacao") return <UtensilsCrossed className={cls} />;
+  if (slug === "servicos") return <FileText className={cls} />;
+  return <LayoutGrid className={cls} />;
 }
 
 export function InteractiveExplorer({
@@ -119,15 +139,19 @@ export function InteractiveExplorer({
 
   return (
     <div className="flex flex-col gap-[28px]">
-      {/* Hero com DotGridBackground interativo e BlurText */}
-      <section className="relative overflow-hidden rounded-[28px] bg-[#FFFFFF] border border-[rgba(7,27,43,0.10)] p-6 md:p-9 shadow-card">
+      {/* Hero editorial (Apple) + Cápsula flutuante de busca (Airbnb) */}
+      <section className="relative overflow-hidden rounded-[28px] bg-[#FFFFFF] border border-[rgba(7,27,43,0.08)] p-7 md:p-11 shadow-card">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -right-24 size-[340px] rounded-full bg-[#B9E4E8]/35 blur-3xl"
+        />
         <DotGridBackground variant="light" />
 
-        <div className="relative z-10 flex flex-col gap-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div className="relative z-10 flex flex-col gap-7">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
             <div className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center gap-2.5">
-                <span className="inline-flex items-center gap-2 h-[30px] px-3 rounded-full bg-[#E5F4F6] text-[12px] font-bold text-[#071B2B]">
+                <span className="inline-flex items-center gap-2 h-[30px] px-3.5 rounded-full bg-[#E5F4F6] border border-[rgba(22,125,141,0.18)] text-[12px] font-bold text-[#071B2B]">
                   <LiveDot />
                   <CountUp value={totalOpen} /> locais abertos ·{" "}
                   <CountUp value={totalWaiting} /> na fila agora
@@ -137,56 +161,56 @@ export function InteractiveExplorer({
               <BlurText
                 text="Seu tempo vale mais."
                 as="h1"
-                className="text-[34px] md:text-[48px] font-bold text-[#071B2B] leading-[1.08] tracking-[-0.025em]"
+                className="text-[38px] md:text-[54px] font-bold text-[#071B2B] leading-[1.04] tracking-[-0.035em]"
               />
 
-              <p className="text-[18px] md:text-[21px] text-[rgba(7,27,43,0.68)]">
-                Veja a fila antes de sair de casa.
+              <p className="text-[17px] md:text-[20px] text-[rgba(7,27,43,0.68)] max-w-[540px] leading-relaxed">
+                Veja a espera ao vivo e garanta sua senha antes mesmo de sair de casa.
               </p>
             </div>
 
-            <div className="bg-[#B9E4E8] rounded-[20px] px-[20px] py-[18px] flex flex-col gap-[8px] shrink-0 border border-[rgba(22,125,141,0.28)]">
+            <div className="rounded-[20px] bg-[#E5F4F6]/90 px-[20px] py-[16px] flex flex-col gap-[6px] shrink-0 border border-[rgba(22,125,141,0.22)]">
               <div className="flex items-center gap-[8px]">
                 <LiveDot />
-                <span className="text-[12px] font-bold text-[#071B2B] tracking-wide">
-                  ATUALIZADO AO VIVO
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#116674]">
+                  Tempo real
                 </span>
               </div>
-              <p className="text-[16px] text-[rgba(7,27,43,0.76)] font-medium">
+              <p className="text-[15px] text-[#071B2B] font-semibold">
                 Mais leve esperar sabendo.
               </p>
             </div>
           </div>
 
-          {/* Barra de busca */}
+          {/* Cápsula flutuante unificada de busca */}
           <form
             action="/buscar"
             method="GET"
-            className="grid grid-cols-1 md:grid-cols-12 gap-[16px] items-end"
+            className="rounded-[24px] md:rounded-full bg-[#FFFFFF] border border-[rgba(7,27,43,0.10)] shadow-pill p-2 md:pl-6 md:pr-2 md:py-2 flex flex-col md:flex-row md:items-center gap-2 md:gap-0 md:divide-x md:divide-[rgba(7,27,43,0.08)] focus-within:border-[#167D8D]/70 focus-within:ring-4 focus-within:ring-[#167D8D]/10 transition-all"
           >
-            <input type="hidden" name="categoria" value={category} />
-            <div className="md:col-span-7 flex flex-col gap-[8px]">
+            <div className="flex-1 flex flex-col justify-center px-3 py-1.5 md:py-0.5 md:pr-4 min-w-0">
+              <input type="hidden" name="categoria" value={category} />
               <label
                 htmlFor="q"
-                className="text-[14px] font-semibold text-[rgba(7,27,43,0.72)]"
+                className="text-[11px] font-bold uppercase tracking-wider text-[rgba(7,27,43,0.55)]"
               >
-                O que você precisa resolver?
+                O quê
               </label>
-              <div className="h-[56px] rounded-[16px] bg-[#F2F4F5] border border-[#167D8D]/60 focus-within:border-[#167D8D] focus-within:bg-[#FFFFFF] focus-within:ring-2 focus-within:ring-[#167D8D]/20 px-[16px] flex items-center gap-[12px] transition-all">
-                <Search className="size-5 text-[#167D8D] shrink-0" />
+              <div className="flex items-center gap-2.5 mt-0.5">
+                <Search className="size-4 text-[#167D8D] shrink-0" />
                 <input
                   id="q"
                   name="q"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Buscar serviço ou lugar (ex.: Clínica, Barbearia, Retorno)"
-                  className="w-full bg-transparent text-[16px] text-[#071B2B] placeholder:text-[rgba(7,27,43,0.56)] focus:outline-none"
+                  placeholder="Clínica, corte, retorno, bairro…"
+                  className="w-full bg-transparent text-[15px] font-medium text-[#071B2B] placeholder:text-[rgba(7,27,43,0.45)] focus:outline-none"
                 />
                 {query && (
                   <button
                     type="button"
                     onClick={() => setQuery("")}
-                    className="text-[12px] font-semibold text-[rgba(7,27,43,0.65)] hover:text-[#071B2B]"
+                    className="text-[12px] font-semibold text-[rgba(7,27,43,0.65)] hover:text-[#071B2B] shrink-0"
                   >
                     Limpar
                   </button>
@@ -194,31 +218,37 @@ export function InteractiveExplorer({
               </div>
             </div>
 
-            <div className="md:col-span-3 flex flex-col gap-[8px]">
+            <div className="md:w-[235px] flex flex-col justify-center px-3 py-1.5 md:py-0.5 md:px-5">
               <label
                 htmlFor="cidade"
-                className="text-[12px] font-bold text-[rgba(7,27,43,0.68)]"
+                className="text-[11px] font-bold uppercase tracking-wider text-[rgba(7,27,43,0.55)]"
               >
-                PERTO DE VOCÊ
+                Onde
               </label>
-              <select
-                id="cidade"
-                name="cidade"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                className="h-[56px] rounded-[16px] bg-[#F2F4F5] border border-[#167D8D]/60 focus:border-[#167D8D] focus:bg-[#FFFFFF] px-[16px] text-[15px] font-semibold text-[#071B2B] focus:outline-none transition-colors"
-              >
-                <option value="Todas">Todas as cidades</option>
-                {cities.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+              <div className="flex items-center gap-2 mt-0.5">
+                <MapPin className="size-4 text-[#167D8D] shrink-0" />
+                <select
+                  id="cidade"
+                  name="cidade"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  className="w-full bg-transparent text-[14px] font-semibold text-[#071B2B] focus:outline-none cursor-pointer"
+                >
+                  <option value="Todas">Todas as cidades</option>
+                  {cities.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            <div className="md:col-span-2">
-              <MagneticButton type="submit" className="w-full h-[56px] px-4">
+            <div className="md:pl-3 pt-1 md:pt-0 shrink-0">
+              <MagneticButton
+                type="submit"
+                className="w-full md:w-auto h-[48px] px-6 rounded-full"
+              >
                 <span>Buscar filas</span>
                 <ArrowRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" />
               </MagneticButton>
@@ -227,7 +257,7 @@ export function InteractiveExplorer({
         </div>
       </section>
 
-      {/* Explorar por categoria + Ordenação 1-clique */}
+      {/* Explorar por categoria com ícones + Ordenação 1-clique */}
       <section className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-[19px] font-semibold text-[#071B2B]">
@@ -251,10 +281,10 @@ export function InteractiveExplorer({
                     whileHover={{ y: -2 }}
                     whileTap={{ scale: 0.97 }}
                     onClick={() => setCategory(cat.slug)}
-                    className={`relative h-[36px] px-[16px] rounded-[18px] text-[13px] font-semibold transition-colors ${
+                    className={`relative h-[38px] px-4 rounded-full text-[13px] font-semibold transition-colors ${
                       active
-                        ? "text-[#EEEEEE]"
-                        : "bg-[#E5F4F6] text-[#071B2B] hover:bg-[#B9E4E8]"
+                        ? "text-[#FFFFFF]"
+                        : "bg-[#FFFFFF] border border-[rgba(7,27,43,0.10)] text-[#071B2B] hover:border-[#167D8D]/50 hover:bg-[#E5F4F6]/60 shadow-sm"
                     }`}
                   >
                     {active && (
@@ -265,17 +295,20 @@ export function InteractiveExplorer({
                           stiffness: 400,
                           damping: 32,
                         }}
-                        className="absolute inset-0 rounded-[18px] bg-[#071B2B] -z-10"
+                        className="absolute inset-0 rounded-full bg-[#071B2B] z-0"
                       />
                     )}
-                    {cat.name}
+                    <span className="relative z-10 inline-flex items-center gap-1.5">
+                      <CategoryIcon slug={cat.slug} active={active} />
+                      <span>{cat.name}</span>
+                    </span>
                   </motion.button>
                 );
               }
             )}
           </div>
 
-          <div className="inline-flex items-center gap-1 p-1 rounded-[14px] bg-[#FFFFFF] border border-[rgba(7,27,43,0.10)] shadow-sm">
+          <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#FFFFFF] border border-[rgba(7,27,43,0.10)] shadow-sm">
             {[
               { id: "wait" as const, label: "Menor espera" },
               { id: "rating" as const, label: "Melhor avaliados" },
@@ -287,13 +320,24 @@ export function InteractiveExplorer({
                   key={opt.id}
                   type="button"
                   onClick={() => setSortBy(opt.id)}
-                  className={`h-[30px] px-3 rounded-[10px] text-[12px] font-semibold transition-colors ${
+                  className={`relative h-[30px] px-3 rounded-full text-[12px] font-semibold transition-colors ${
                     selected
-                      ? "bg-[#E5F4F6] text-[#071B2B]"
-                      : "text-[rgba(7,27,43,0.65)] hover:text-[#071B2B]"
+                      ? "text-[#071B2B]"
+                      : "text-[rgba(7,27,43,0.62)] hover:text-[#071B2B]"
                   }`}
                 >
-                  {opt.label}
+                  {selected && (
+                    <motion.span
+                      layoutId="home-sort-pill"
+                      transition={{
+                        type: "spring",
+                        stiffness: 420,
+                        damping: 32,
+                      }}
+                      className="absolute inset-0 rounded-full bg-[#E5F4F6] border border-[#167D8D]/25 z-0"
+                    />
+                  )}
+                  <span className="relative z-10">{opt.label}</span>
                 </button>
               );
             })}
@@ -472,17 +516,27 @@ export function InteractiveExplorer({
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-3 border-t border-[rgba(7,27,43,0.08)]">
-                    <div>
-                      <p className="text-[16px] font-bold text-[#071B2B] tabular-nums">
-                        {place.waitingCount}{" "}
-                        {place.waitingCount === 1 ? "pessoa" : "pessoas"}
-                      </p>
-                      <p className="text-[12px] text-[rgba(7,27,43,0.68)] tabular-nums">
-                        ~{place.estimatedWait} min de espera
-                      </p>
+                    <div className="flex items-center gap-3">
+                      <QueueAvatarRow
+                        count={place.waitingCount}
+                        maxShow={3}
+                        numbered={false}
+                        size="sm"
+                      />
+                      {place.waitingCount > 0 && (
+                        <div>
+                          <p className="text-[14px] font-bold text-[#071B2B] tabular-nums leading-tight">
+                            {place.waitingCount}{" "}
+                            {place.waitingCount === 1 ? "pessoa" : "pessoas"}
+                          </p>
+                          <p className="text-[12px] text-[rgba(7,27,43,0.68)] tabular-nums">
+                            ~{place.estimatedWait} min
+                          </p>
+                        </div>
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => setPeekPlace(place)}

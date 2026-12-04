@@ -5,7 +5,7 @@ import "./globals.css";
 
 const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "600", "700"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-inter",
   display: "swap",
 });
@@ -23,7 +23,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR" className={inter.variable}>
-      <body className="min-h-screen bg-[#F2F4F5] text-[#071B2B] flex flex-col">
+      <body className="min-h-screen bg-[#F5F7F8] text-[#071B2B] flex flex-col">
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

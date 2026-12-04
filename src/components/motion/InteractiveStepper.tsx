@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { CheckCircle2, Clock3, MapPin } from "lucide-react";
+import { QueueAvatarRow } from "@/components/ui/Primitives";
 
 const STEPS = [
   {
@@ -137,10 +138,13 @@ export function InteractiveStepper({
                 </p>
               </div>
             </div>
-            <div className="shrink-0 sm:text-right bg-[#F2F4F5] rounded-[12px] px-3 py-2">
-              <p className="text-[11px] font-bold text-[#167D8D] uppercase">
+            <div className="shrink-0 sm:text-right bg-[#F5F7F8] border border-[rgba(7,27,43,0.06)] rounded-[14px] px-3.5 py-2.5 flex flex-col sm:items-end gap-1.5">
+              <p className="text-[11px] font-bold text-[#167D8D] uppercase tracking-wide">
                 {current.previewBadge}
               </p>
+              {activeIndex === 0 && (
+                <QueueAvatarRow count={3} maxShow={3} numbered={false} size="sm" />
+              )}
               <p className="text-[13px] font-semibold text-[#071B2B] tabular-nums">
                 {current.previewStat}
               </p>

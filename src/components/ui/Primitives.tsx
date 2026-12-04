@@ -1,4 +1,5 @@
 import React from "react";
+import { QueueAvatar } from "@/components/ui/QueueAvatar";
 
 export function LiveDot({ className = "" }: { className?: string }) {
   return (
@@ -65,42 +66,48 @@ export function QueueAvatarRow({
   count,
   maxShow = 5,
   numbered = true,
+  size = "md",
 }: {
   count: number;
   maxShow?: number;
   numbered?: boolean;
+  size?: "sm" | "md";
 }) {
   const shown = Math.min(count, maxShow);
   const overflow = count - shown;
 
   if (count === 0) {
     return (
-      <p className="text-[13px] text-[rgba(7,27,43,0.68)]">
-        Sem pessoas aguardando agora.
-      </p>
+      <span className="inline-flex items-center gap-2 text-[13px] font-medium text-[rgba(7,27,43,0.68)]">
+        <span className="size-2 rounded-full bg-[#167D8D]" />
+        Fila livre no momento
+      </span>
     );
   }
 
   return (
-    <div className="flex items-center gap-[12px] flex-wrap">
+    <div
+      className={`flex items-center flex-wrap ${
+        numbered ? "gap-2.5" : "-space-x-2.5"
+      }`}
+    >
       {Array.from({ length: shown }).map((_, idx) => (
-        <div key={idx} className="flex flex-col items-center gap-[4px] w-[40px]">
-          <img
-            src="/assets/pessoa-na-fila.svg"
-            alt={`Pessoa ${idx + 1}`}
-            width={32}
-            height={40}
-            className="block"
-          />
-          {numbered && (
-            <span className="text-[12px] font-semibold text-[rgba(7,27,43,0.68)] tabular-nums">
-              {idx + 1}
-            </span>
-          )}
-        </div>
+        <QueueAvatar
+          key={idx}
+          index={idx}
+          size={size}
+          showPosition={numbered ? idx + 1 : undefined}
+          label={`Posição ${idx + 1} na fila`}
+        />
       ))}
       {overflow > 0 && (
-        <span className="text-[13px] font-semibold text-[#071B2B] px-2.5 py-1 rounded-full bg-[#B9E4E8] tabular-nums">
+        <span
+          className={`relative z-10 inline-flex items-center justify-center rounded-full bg-[#E5F4F6] border-2 border-[#FFFFFF] font-bold text-[#071B2B] tabular-nums shadow-sm ${
+            size === "sm"
+              ? "h-8 min-w-8 px-2 text-[11px]"
+              : "h-10 min-w-10 px-2.5 text-[12px]"
+          }`}
+        >
           +{overflow}
         </span>
       )}

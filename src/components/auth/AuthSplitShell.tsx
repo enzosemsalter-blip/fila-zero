@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { motion } from "motion/react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
+import { QueueAvatarRow } from "@/components/ui/Primitives";
+import { QueueAvatar } from "@/components/ui/QueueAvatar";
 import { DotGridBackground } from "@/components/motion/DotGridBackground";
 import { BlurText } from "@/components/motion/BlurText";
 
@@ -54,13 +56,13 @@ export function AuthSplitShell({
             <p className="text-[22px] font-bold text-[#071B2B]">
               3 pessoas na sua frente
             </p>
-            <div className="mt-4 flex items-center gap-4">
-              <img src="/assets/pessoa-na-fila.svg" alt="" width={32} height={40} />
-              <img src="/assets/pessoa-na-fila.svg" alt="" width={32} height={40} />
-              <img src="/assets/pessoa-na-fila.svg" alt="" width={32} height={40} />
-              <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#071B2B] text-[#EEEEEE] text-[13px] font-bold">
-                Você
-              </span>
+            <div className="mt-4 flex items-center gap-3">
+              <QueueAvatarRow count={3} maxShow={3} numbered={false} size="md" />
+              <div className="h-[2px] flex-1 max-w-[36px] rounded-full bg-[#167D8D]/40" />
+              <div className="inline-flex items-center gap-2 pr-3 pl-1 py-1 rounded-full bg-[#071B2B] text-[#FFFFFF] shadow-sm">
+                <QueueAvatar isYou size="sm" />
+                <span className="text-[13px] font-bold">Você</span>
+              </div>
             </div>
           </div>
         </aside>

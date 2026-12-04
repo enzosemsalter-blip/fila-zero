@@ -1,7 +1,19 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="44" height="48" viewBox="0 0 44 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Avatar voc&#195;&#170;">
-<rect width="44" height="48" rx="16" fill="#071B2B"/>
-<circle id="Ellipse" cx="22" cy="14" r="9" fill="#B9E4E8"/>
-<rect id="Rectangle" x="9" y="25" width="26" height="18" rx="8" fill="#B9E4E8"/>
-</g>
+<svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="av-you" x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#071B2B" />
+      <stop offset="100%" stop-color="#167D8D" />
+    </linearGradient>
+  </defs>
+  <circle cx="20" cy="20" r="20" fill="url(#av-you)" />
+  <path d="M8 40C8.8 31.6 13.8 27.6 20 27.6C26.2 27.6 31.2 31.6 32 40Z" fill="#B9E4E8" />
+  <path d="M11.6 17.6C11.6 11.8 15.3 8.2 20.1 8.2C25 8.2 28.4 11.7 28.4 17.6C28.4 15.2 26.2 13.4 23.2 13.5C20.2 13.6 18.2 11.9 16.5 13.8C14.7 15.8 12.8 15.8 11.6 17.6Z" fill="#E5F4F6" />
+  <ellipse cx="20" cy="18.8" rx="7.6" ry="8.1" fill="#F8D2B7" />
+  <ellipse cx="15.3" cy="20.6" rx="1.6" ry="1.0" fill="#FB7185" fill-opacity="0.35" />
+  <ellipse cx="24.7" cy="20.6" rx="1.6" ry="1.0" fill="#FB7185" fill-opacity="0.35" />
+  <circle cx="17.1" cy="18.4" r="1.35" fill="#071B2B" />
+  <circle cx="16.65" cy="17.95" r="0.45" fill="#FFFFFF" />
+  <circle cx="22.9" cy="18.4" r="1.35" fill="#071B2B" />
+  <circle cx="22.45" cy="17.95" r="0.45" fill="#FFFFFF" />
+  <path d="M17.3 21.8C18.1 22.9 19 23.3 20 23.3C21 23.3 21.9 22.9 22.7 21.8" stroke="#071B2B" stroke-width="1.5" stroke-linecap="round" />
 </svg>
