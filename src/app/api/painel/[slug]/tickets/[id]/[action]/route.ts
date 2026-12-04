@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { requireStaffForSlug } from "@/lib/auth/staff";
-import { transitionTicketByStaff } from "@/lib/queue/service";
+import {
+  getEstablishmentDashboard,
+  transitionTicketByStaff,
+} from "@/lib/queue/service";
 import type { TicketStatus } from "@/lib/validators";
 
 const ACTION_TO_STATUS: Record<string, TicketStatus> = {
@@ -40,5 +43,6 @@ export async function POST(
     return NextResponse.json({ error: res.error }, { status: 400 });
   }
 
-  return NextResponse.json({ ticket: res.ticket });
+  const dashboard = await getEstablishmentDashboard(slug);
+  return NextResponse.json({ ticket: res.ticket, dashboard });
 }

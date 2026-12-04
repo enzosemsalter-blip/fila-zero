@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 export function JoinQueueForm({
   slug,
@@ -13,7 +12,6 @@ export function JoinQueueForm({
   serviceId: number;
   defaultName: string;
 }) {
-  const router = useRouter();
   const [guestName, setGuestName] = useState(defaultName);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -22,6 +20,7 @@ export function JoinQueueForm({
     e.preventDefault();
     setError(null);
     setLoading(true);
+    let redirecting = false;
     try {
       const res = await fetch(`/api/establishments/${slug}/join`, {
         method: "POST",
@@ -33,12 +32,12 @@ export function JoinQueueForm({
         setError(data.error ?? "Não foi possível entrar na fila.");
         return;
       }
-      router.push("/minha-fila");
-      router.refresh();
+      redirecting = true;
+      window.location.assign("/minha-fila");
     } catch {
       setError("Erro de conexão. Tente novamente.");
     } finally {
-      setLoading(false);
+      if (!redirecting) setLoading(false);
     }
   }
 

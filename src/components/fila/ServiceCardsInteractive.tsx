@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { SpotlightCard } from "@/components/motion/SpotlightCard";
 import { MagneticButton } from "@/components/motion/MagneticButton";
@@ -33,7 +32,6 @@ export function ServiceCardsInteractive({
   services: ServiceItemDTO[];
   defaultName: string;
 }) {
-  const router = useRouter();
   const { toast } = useToast();
   const [selectedService, setSelectedService] = useState<ServiceItemDTO | null>(
     null
@@ -47,6 +45,7 @@ export function ServiceCardsInteractive({
     if (!selectedService) return;
     setError(null);
     setSubmitting(true);
+    let redirecting = false;
 
     try {
       const res = await fetch(`/api/establishments/${slug}/join`, {
@@ -68,13 +67,12 @@ export function ServiceCardsInteractive({
         description: `Você entrou na fila de ${establishmentName}.`,
         variant: "success",
       });
-      setSelectedService(null);
-      router.push("/minha-fila");
-      router.refresh();
+      redirecting = true;
+      window.location.assign("/minha-fila");
     } catch {
       setError("Erro de conexão. Tente novamente.");
     } finally {
-      setSubmitting(false);
+      if (!redirecting) setSubmitting(false);
     }
   }
 

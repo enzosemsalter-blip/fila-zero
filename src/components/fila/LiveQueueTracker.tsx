@@ -106,19 +106,24 @@ export function LiveQueueTracker({
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
   const notifiedKeyRef = useRef<string | null>(null);
+  const mutationVersionRef = useRef(0);
 
   const poll = useCallback(async (manual = false) => {
     if (manual) setRefreshing(true);
+    const startVersion = mutationVersionRef.current;
     try {
       const res = await fetch("/api/tickets/active", { cache: "no-store" });
       if (!res.ok) throw new Error("fetch failed");
       const data = await res.json();
+      if (mutationVersionRef.current !== startVersion) return;
       setTicket(data.ticket ?? null);
       if (data.ticket?.shareToken) setShareToken(data.ticket.shareToken);
       setFetchError(false);
       setCycleProgress(0);
     } catch {
-      setFetchError(true);
+      if (mutationVersionRef.current === startVersion) {
+        setFetchError(true);
+      }
     } finally {
       if (manual) setRefreshing(false);
     }
@@ -173,6 +178,7 @@ export function LiveQueueTracker({
 
   async function handleOnTheWay() {
     if (!ticket) return;
+    mutationVersionRef.current += 1;
     setBusy("way");
     try {
       await fetch(`/api/tickets/${ticket.id}/on-the-way`, { method: "POST" });
@@ -189,6 +195,7 @@ export function LiveQueueTracker({
 
   async function handleToggleNotify() {
     if (!ticket) return;
+    mutationVersionRef.current += 1;
     setBusy("notify");
     try {
       const nextEnabled = !ticket.notifyEnabled;
@@ -224,6 +231,7 @@ export function LiveQueueTracker({
 
   async function handleConfirmLeave() {
     if (!ticket) return;
+    mutationVersionRef.current += 1;
     setBusy("leave");
     try {
       const res = await fetch(`/api/tickets/${ticket.id}/leave`, {

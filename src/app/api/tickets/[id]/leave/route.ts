@@ -4,7 +4,7 @@ import {
   getGuestTicketId,
   getSessionUser,
 } from "@/lib/auth/session";
-import { prisma } from "@/lib/db";
+import { prisma, withDbRead } from "@/lib/db";
 import { leaveTicket } from "@/lib/queue/service";
 
 export async function POST(
@@ -17,9 +17,14 @@ export async function POST(
     return NextResponse.json({ error: "Senha inválida." }, { status: 400 });
   }
 
-  const user = await getSessionUser();
-  const guestTicketId = await getGuestTicketId();
-  const ticket = await prisma.ticket.findUnique({ where: { id: ticketId } });
+  const [user, guestTicketId] = await Promise.all([
+    getSessionUser(),
+    getGuestTicketId(),
+  ]);
+  const ticket = await withDbRead(
+    () => prisma.ticket.findUnique({ where: { id: ticketId } }),
+    { forceFresh: true }
+  );
 
   if (
     !ticket ||

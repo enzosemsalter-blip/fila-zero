@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { prisma } from "@/lib/db";
+import { prisma, withDbRead, withDbWrite } from "@/lib/db";
 import {
   generateOpaqueToken,
   signPayload,
@@ -68,27 +68,30 @@ export async function createUserSession(userId: number): Promise<string> {
   const sessionId = generateOpaqueToken(24);
   const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
 
-  const [user] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: userId },
-      include: {
-        staffRoles: {
-          include: {
-            establishment: {
-              select: { id: true, slug: true, name: true },
+  const user = await withDbWrite(async () => {
+    const [found] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        include: {
+          staffRoles: {
+            include: {
+              establishment: {
+                select: { id: true, slug: true, name: true },
+              },
             },
           },
         },
-      },
-    }),
-    prisma.session.create({
-      data: {
-        id: sessionId,
-        userId,
-        expiresAt,
-      },
-    }),
-  ]);
+      }),
+      prisma.session.create({
+        data: {
+          id: sessionId,
+          userId,
+          expiresAt,
+        },
+      }),
+    ]);
+    return found;
+  });
 
   const sessionUser: SessionUser | null = user
     ? mapUserToSessionUser(user)
@@ -126,7 +129,7 @@ export async function destroySession(): Promise<void> {
   if (raw) {
     const signed = verifySignedPayload<SignedSessionPayload>(raw);
     const sid = signed?.sid ?? raw;
-    await prisma.session.deleteMany({ where: { id: sid } });
+    await withDbWrite(() => prisma.session.deleteMany({ where: { id: sid } }));
   }
 
   cookieStore.delete(SESSION_COOKIE_NAME);
@@ -141,60 +144,25 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 
   if (signed) {
     if (signed.exp < Date.now()) {
-      await prisma.session.deleteMany({ where: { id: signed.sid } }).catch(() => {});
       return null;
     }
 
-    const existing = await prisma.session.findUnique({
-      where: { id: signed.sid },
-      include: {
-        user: {
-          include: {
-            staffRoles: {
-              include: {
-                establishment: {
-                  select: { id: true, slug: true, name: true },
-                },
+    const dbUser = await withDbRead(() =>
+      prisma.user.findUnique({
+        where: { id: signed.user.id },
+        include: {
+          staffRoles: {
+            include: {
+              establishment: {
+                select: { id: true, slug: true, name: true },
               },
             },
           },
         },
-      },
-    });
-
-    if (existing) {
-      if (existing.expiresAt.getTime() < Date.now()) {
-        await prisma.session.deleteMany({ where: { id: existing.id } });
-        return null;
-      }
-      return mapUserToSessionUser(existing.user);
-    }
-
-    // Fallback stateless HMAC para múltiplas lambdas serverless no Vercel:
-    // busca usuário no SQLite desta instância ou usa claims assinadas válidas.
-    const dbUser = await prisma.user.findUnique({
-      where: { id: signed.user.id },
-      include: {
-        staffRoles: {
-          include: {
-            establishment: {
-              select: { id: true, slug: true, name: true },
-            },
-          },
-        },
-      },
-    });
+      })
+    );
 
     if (dbUser) {
-      await prisma.session
-        .create({
-          data: {
-            id: signed.sid,
-            userId: dbUser.id,
-            expiresAt: new Date(signed.exp),
-          },
-        })
-        .catch(() => {});
       return mapUserToSessionUser(dbUser);
     }
 
@@ -207,26 +175,28 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   }
 
   // Compatibilidade com tokens opacos simples gravados apenas em SQLite
-  const session = await prisma.session.findUnique({
-    where: { id: raw },
-    include: {
-      user: {
+  const session = await withDbRead(
+    () =>
+      prisma.session.findUnique({
+        where: { id: raw },
         include: {
-          staffRoles: {
+          user: {
             include: {
-              establishment: {
-                select: { id: true, slug: true, name: true },
+              staffRoles: {
+                include: {
+                  establishment: {
+                    select: { id: true, slug: true, name: true },
+                  },
+                },
               },
             },
           },
         },
-      },
-    },
-  });
+      }),
+    { forceFresh: true }
+  );
 
-  if (!session) return null;
-  if (session.expiresAt.getTime() < Date.now()) {
-    await prisma.session.deleteMany({ where: { id: session.id } });
+  if (!session || session.expiresAt.getTime() < Date.now()) {
     return null;
   }
 

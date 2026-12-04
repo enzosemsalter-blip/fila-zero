@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AuthSplitShell } from "@/components/auth/AuthSplitShell";
-import { prisma } from "@/lib/db";
+import { prisma, withDbWrite } from "@/lib/db";
 import { hashToken } from "@/lib/auth/crypto";
 
 export const dynamic = "force-dynamic";
@@ -17,15 +17,16 @@ export default async function ConfirmarEmailPage({
 
   if (token) {
     const tokenHash = hashToken(token);
-    const record = await prisma.authToken.findUnique({ where: { tokenHash } });
-    if (
-      !record ||
-      record.type !== "EMAIL_VERIFY" ||
-      record.usedAt ||
-      record.expiresAt.getTime() < Date.now()
-    ) {
-      expired = true;
-    } else {
+    const ok = await withDbWrite(async () => {
+      const record = await prisma.authToken.findUnique({ where: { tokenHash } });
+      if (
+        !record ||
+        record.type !== "EMAIL_VERIFY" ||
+        record.usedAt ||
+        record.expiresAt.getTime() < Date.now()
+      ) {
+        return false;
+      }
       await prisma.$transaction([
         prisma.authToken.update({
           where: { id: record.id },
@@ -36,8 +37,10 @@ export default async function ConfirmarEmailPage({
           data: { emailVerifiedAt: new Date() },
         }),
       ]);
-      verified = true;
-    }
+      return true;
+    });
+    if (ok) verified = true;
+    else expired = true;
   }
 
   if (verified) {

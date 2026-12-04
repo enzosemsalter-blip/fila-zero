@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AuthSplitShell } from "@/components/auth/AuthSplitShell";
-import { prisma } from "@/lib/db";
+import { prisma, withDbRead } from "@/lib/db";
 import { hashToken } from "@/lib/auth/crypto";
 import { NewPasswordForm } from "@/components/auth/NewPasswordForm";
 
@@ -15,9 +15,13 @@ export default async function NovaSenhaPage({
 
   let isValid = false;
   if (token) {
-    const record = await prisma.authToken.findUnique({
-      where: { tokenHash: hashToken(token) },
-    });
+    const record = await withDbRead(
+      () =>
+        prisma.authToken.findUnique({
+          where: { tokenHash: hashToken(token) },
+        }),
+      { forceFresh: true }
+    );
     isValid = Boolean(
       record &&
         record.type === "PASSWORD_RESET" &&

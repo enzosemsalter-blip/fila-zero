@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { prisma } from "@/lib/db";
+import { prisma, withDbWrite } from "@/lib/db";
 import { hashToken } from "@/lib/auth/crypto";
 import { resetPasswordSchema } from "@/lib/validators";
 
@@ -16,37 +16,45 @@ export async function POST(req: Request) {
     }
 
     const tokenHash = hashToken(parsed.data.token);
-    const record = await prisma.authToken.findUnique({
-      where: { tokenHash },
+    const passwordHash = await bcrypt.hash(parsed.data.password, 10);
+
+    const updated = await withDbWrite(async () => {
+      const record = await prisma.authToken.findUnique({
+        where: { tokenHash },
+      });
+
+      if (
+        !record ||
+        record.type !== "PASSWORD_RESET" ||
+        record.usedAt ||
+        record.expiresAt.getTime() < Date.now()
+      ) {
+        return false;
+      }
+
+      await prisma.$transaction([
+        prisma.user.update({
+          where: { id: record.userId },
+          data: { passwordHash },
+        }),
+        prisma.authToken.update({
+          where: { id: record.id },
+          data: { usedAt: new Date() },
+        }),
+        prisma.session.deleteMany({
+          where: { userId: record.userId },
+        }),
+      ]);
+
+      return true;
     });
 
-    if (
-      !record ||
-      record.type !== "PASSWORD_RESET" ||
-      record.usedAt ||
-      record.expiresAt.getTime() < Date.now()
-    ) {
+    if (!updated) {
       return NextResponse.json(
         { error: "Link expirado", expired: true },
         { status: 400 }
       );
     }
-
-    const passwordHash = await bcrypt.hash(parsed.data.password, 10);
-
-    await prisma.$transaction([
-      prisma.user.update({
-        where: { id: record.userId },
-        data: { passwordHash },
-      }),
-      prisma.authToken.update({
-        where: { id: record.id },
-        data: { usedAt: new Date() },
-      }),
-      prisma.session.deleteMany({
-        where: { userId: record.userId },
-      }),
-    ]);
 
     return NextResponse.json({ ok: true });
   } catch (err) {

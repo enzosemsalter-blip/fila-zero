@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { prisma } from "@/lib/db";
+import { prisma, withDbRead } from "@/lib/db";
 import { createUserSession } from "@/lib/auth/session";
 import { loginSchema } from "@/lib/validators";
 
@@ -18,10 +18,12 @@ export async function POST(req: Request) {
     }
 
     const email = parsed.data.email.toLowerCase();
-    const user = await prisma.user.findUnique({
-      where: { email },
-      include: { staffRoles: true },
-    });
+    const user = await withDbRead(() =>
+      prisma.user.findUnique({
+        where: { email },
+        include: { staffRoles: true },
+      })
+    );
 
     if (!user) {
       return NextResponse.json(

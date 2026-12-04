@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { History, Plus, RefreshCw, Settings2, Users } from "lucide-react";
 import { Badge, LiveDot, QueueAvatarRow } from "@/components/ui/Primitives";
@@ -100,20 +100,25 @@ export function StaffDashboardClient({
   const [settingsDrawerOpen, setSettingsDrawerOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const mutationVersionRef = useRef(0);
 
   const slug = data.establishment.slug;
 
   const refresh = useCallback(
     async (manual = false) => {
       if (manual) setRefreshing(true);
+      const startVersion = mutationVersionRef.current;
       try {
         const res = await fetch(`/api/painel/${slug}`, { cache: "no-store" });
         if (!res.ok) throw new Error("poll failed");
         const json = (await res.json()) as DashboardDTO;
+        if (mutationVersionRef.current !== startVersion) return;
         setData(json);
         setFetchError(false);
       } catch {
-        setFetchError(true);
+        if (mutationVersionRef.current === startVersion) {
+          setFetchError(true);
+        }
       } finally {
         if (manual) setRefreshing(false);
       }
@@ -132,12 +137,22 @@ export function StaffDashboardClient({
     successTitle: string,
     successDesc: string
   ) {
+    mutationVersionRef.current += 1;
     setBusy(true);
     try {
       const res = await fetch(`/api/painel/${slug}/tickets/${ticketId}/${action}`, {
         method: "POST",
       });
       if (res.ok) {
+        const payload = (await res.json().catch(() => null)) as {
+          dashboard?: DashboardDTO;
+        } | null;
+        if (payload?.dashboard) {
+          setData(payload.dashboard);
+          setFetchError(false);
+        } else {
+          await refresh(false);
+        }
         toast({
           title: successTitle,
           description: successDesc,
@@ -145,7 +160,6 @@ export function StaffDashboardClient({
         });
         setConfirmCallTicketId(null);
         setConfirmNoShowId(null);
-        await refresh(false);
       } else {
         const err = await res.json().catch(() => ({}));
         toast({
@@ -161,6 +175,7 @@ export function StaffDashboardClient({
 
   async function handleToggleQueueStatus(openQueue: boolean) {
     const nextStatus: QueueStatus = openQueue ? "OPEN" : "PAUSED";
+    mutationVersionRef.current += 1;
     setBusy(true);
     try {
       const res = await fetch(`/api/painel/${slug}/settings`, {

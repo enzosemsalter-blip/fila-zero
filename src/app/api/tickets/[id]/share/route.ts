@@ -1,12 +1,17 @@
 import { NextResponse } from "next/server";
 import { getGuestTicketId, getSessionUser } from "@/lib/auth/session";
-import { prisma } from "@/lib/db";
+import { prisma, withDbRead } from "@/lib/db";
 import { createOrGetShareLink, revokeShareLink } from "@/lib/queue/service";
 
 async function verifyTicketOwner(ticketId: number) {
-  const user = await getSessionUser();
-  const guestTicketId = await getGuestTicketId();
-  const ticket = await prisma.ticket.findUnique({ where: { id: ticketId } });
+  const [user, guestTicketId] = await Promise.all([
+    getSessionUser(),
+    getGuestTicketId(),
+  ]);
+  const ticket = await withDbRead(
+    () => prisma.ticket.findUnique({ where: { id: ticketId } }),
+    { forceFresh: true }
+  );
   if (!ticket) return null;
   if (ticket.userId !== user?.id && ticket.id !== guestTicketId) return null;
   return ticket;

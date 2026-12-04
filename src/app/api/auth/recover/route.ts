@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { prisma, withDbWrite } from "@/lib/db";
 import { generateOpaqueToken, hashToken } from "@/lib/auth/crypto";
 import { recoverSchema } from "@/lib/validators";
 
@@ -15,12 +15,12 @@ export async function POST(req: Request) {
     }
 
     const email = parsed.data.email.toLowerCase();
-    const user = await prisma.user.findUnique({ where: { email } });
+    const rawToken = generateOpaqueToken(24);
 
-    let demoResetToken: string | null = null;
+    const demoResetToken = await withDbWrite(async () => {
+      const user = await prisma.user.findUnique({ where: { email } });
+      if (!user) return null;
 
-    if (user) {
-      const rawToken = generateOpaqueToken(24);
       await prisma.authToken.create({
         data: {
           userId: user.id,
@@ -29,8 +29,8 @@ export async function POST(req: Request) {
           expiresAt: new Date(Date.now() + 1000 * 60 * 30),
         },
       });
-      demoResetToken = rawToken;
-    }
+      return rawToken;
+    });
 
     return NextResponse.json({
       ok: true,

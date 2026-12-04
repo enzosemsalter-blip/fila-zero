@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { getSessionUser } from "@/lib/auth/session";
+import { prisma, withDbWrite } from "@/lib/db";
+import { createUserSession, getSessionUser } from "@/lib/auth/session";
 import { updateProfileSchema } from "@/lib/validators";
 
 export async function PATCH(req: Request) {
@@ -19,11 +19,15 @@ export async function PATCH(req: Request) {
       );
     }
 
-    const updated = await prisma.user.update({
-      where: { id: user.id },
-      data: { name: parsed.data.name },
-      select: { id: true, name: true, email: true },
-    });
+    const updated = await withDbWrite(() =>
+      prisma.user.update({
+        where: { id: user.id },
+        data: { name: parsed.data.name },
+        select: { id: true, name: true, email: true },
+      })
+    );
+
+    await createUserSession(updated.id);
 
     return NextResponse.json({ user: updated });
   } catch (err) {
