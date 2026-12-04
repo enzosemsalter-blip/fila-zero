@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 export function EditProfileForm({
   initialName,
@@ -11,7 +10,6 @@ export function EditProfileForm({
   initialName: string;
   email: string;
 }) {
-  const router = useRouter();
   const [name, setName] = useState(initialName);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +31,6 @@ export function EditProfileForm({
         return;
       }
       setSaved(true);
-      router.refresh();
     } catch {
       setError("Erro de conexão.");
     } finally {
@@ -49,15 +46,16 @@ export function EditProfileForm({
             Perfil atualizado
           </p>
           <p className="text-[14px] text-[rgba(7,27,43,0.76)] mt-1">
-            Suas informações foram salvas no banco de dados.
+            Suas informações foram salvas.
           </p>
         </div>
-        <Link
-          href="/conta"
-          className="inline-flex items-center justify-center h-[48px] w-full rounded-[12px] bg-[#071B2B] text-[#EEEEEE] text-[15px] font-semibold"
+        <button
+          type="button"
+          onClick={() => window.location.assign("/conta")}
+          className="inline-flex items-center justify-center h-[48px] w-full rounded-[12px] bg-[#071B2B] hover:bg-[#0D2A42] text-[#FFFFFF] text-[15px] font-semibold transition-colors"
         >
           Voltar para minha conta
-        </Link>
+        </button>
       </div>
     );
   }
@@ -84,7 +82,7 @@ export function EditProfileForm({
           minLength={2}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="h-[46px] px-[14px] rounded-[11px] bg-[#EEEEEE] border border-[#167D8D] text-[14px] text-[#071B2B] focus:outline-none focus:ring-2 focus:ring-[#167D8D]"
+          className="h-[46px] px-[14px] rounded-[11px] bg-[#FFFFFF] border border-[#167D8D] text-[14px] text-[#071B2B] focus:outline-none focus:ring-2 focus:ring-[#167D8D] transition-shadow"
         />
       </div>
 

@@ -4,7 +4,7 @@ import { Badge, Card } from "@/components/ui/Primitives";
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen bg-[#EEEEEE] px-6 py-10 flex flex-col items-center justify-center">
+    <div className="min-h-screen bg-[#F5F7F8] px-6 py-10 flex flex-col items-center justify-center">
       <div className="mb-8">
         <BrandLogo />
       </div>

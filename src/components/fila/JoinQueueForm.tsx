@@ -64,7 +64,7 @@ export function JoinQueueForm({
           value={guestName}
           onChange={(e) => setGuestName(e.target.value)}
           placeholder="Ex.: Alex Silva"
-          className="h-[48px] px-4 rounded-[12px] bg-[#EEEEEE] border border-[#167D8D] text-[15px] text-[#071B2B] focus:outline-none focus:ring-2 focus:ring-[#167D8D]"
+          className="h-[48px] px-4 rounded-[12px] bg-[#FFFFFF] border border-[#167D8D] text-[15px] text-[#071B2B] focus:outline-none focus:ring-2 focus:ring-[#167D8D] transition-shadow"
         />
       </div>
 
@@ -78,7 +78,7 @@ export function JoinQueueForm({
         </button>
         <Link
           href={`/lugar/${slug}`}
-          className="inline-flex items-center justify-center h-[52px] px-6 rounded-[16px] bg-[#EEEEEE] border border-[#167D8D] text-[#071B2B] text-[15px] font-semibold"
+          className="inline-flex items-center justify-center h-[52px] px-6 rounded-[16px] bg-[#FFFFFF] border border-[#167D8D] hover:bg-[#E5F4F6] text-[#071B2B] text-[15px] font-semibold transition-colors"
         >
           Voltar aos detalhes
         </Link>

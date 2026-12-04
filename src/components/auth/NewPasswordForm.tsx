@@ -2,10 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 export function NewPasswordForm({ token }: { token: string }) {
-  const router = useRouter();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -14,6 +12,7 @@ export function NewPasswordForm({ token }: { token: string }) {
     e.preventDefault();
     setError(null);
     setLoading(true);
+    let redirecting = false;
     try {
       const res = await fetch("/api/auth/reset-password", {
         method: "POST",
@@ -25,12 +24,12 @@ export function NewPasswordForm({ token }: { token: string }) {
         setError(data.error ?? "Não foi possível atualizar a senha.");
         return;
       }
-      router.push("/entrar");
-      router.refresh();
+      redirecting = true;
+      window.location.assign("/entrar");
     } catch {
       setError("Erro de conexão.");
     } finally {
-      setLoading(false);
+      if (!redirecting) setLoading(false);
     }
   }
 
@@ -57,7 +56,7 @@ export function NewPasswordForm({ token }: { token: string }) {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Mínimo de 8 caracteres"
-          className="h-[46px] px-[14px] rounded-[11px] bg-[#EEEEEE] border border-[#167D8D] text-[14px] text-[#071B2B] focus:outline-none focus:ring-2 focus:ring-[#167D8D]"
+          className="h-[46px] px-[14px] rounded-[11px] bg-[#FFFFFF] border border-[#167D8D] text-[14px] text-[#071B2B] focus:outline-none focus:ring-2 focus:ring-[#167D8D] transition-shadow"
         />
       </div>
 

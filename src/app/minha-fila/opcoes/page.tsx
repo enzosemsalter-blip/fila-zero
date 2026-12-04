@@ -37,14 +37,14 @@ export default async function OpcoesDaFilaPage() {
           <div className="flex flex-col gap-3 pt-2">
             <Link
               href="/minha-fila/compartilhar"
-              className="h-[52px] px-5 rounded-[16px] bg-[#EEEEEE] border border-[#167D8D] flex items-center justify-between font-semibold text-[#071B2B] hover:bg-[#B9E4E8]"
+              className="h-[52px] px-5 rounded-[16px] bg-[#FFFFFF] border border-[#167D8D] flex items-center justify-between font-semibold text-[#071B2B] hover:bg-[#E5F4F6] transition-colors"
             >
               <span>Compartilhar minha fila</span>
               <span>→</span>
             </Link>
             <Link
               href="/minha-fila/avisos"
-              className="h-[52px] px-5 rounded-[16px] bg-[#EEEEEE] border border-[#167D8D] flex items-center justify-between font-semibold text-[#071B2B] hover:bg-[#B9E4E8]"
+              className="h-[52px] px-5 rounded-[16px] bg-[#FFFFFF] border border-[#167D8D] flex items-center justify-between font-semibold text-[#071B2B] hover:bg-[#E5F4F6] transition-colors"
             >
               <span>
                 {ticket.notifyEnabled ? "Gerenciar aviso ativado" : "Ativar aviso"}
@@ -53,7 +53,7 @@ export default async function OpcoesDaFilaPage() {
             </Link>
             <Link
               href="/minha-fila/sair"
-              className="h-[52px] px-5 rounded-[16px] bg-[#EEEEEE] border border-[rgba(7,27,43,0.3)] flex items-center justify-between font-semibold text-[#071B2B] hover:bg-[rgba(7,27,43,0.06)]"
+              className="h-[52px] px-5 rounded-[16px] bg-[#FFFFFF] border border-[rgba(7,27,43,0.22)] flex items-center justify-between font-semibold text-[#071B2B] hover:bg-[#F5F7F8] transition-colors"
             >
               <span>Sair da fila</span>
               <span>→</span>

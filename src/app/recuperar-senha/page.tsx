@@ -63,7 +63,7 @@ export default function RecuperarSenhaPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="nome@exemplo.com"
-            className="h-[46px] px-[14px] rounded-[11px] bg-[#EEEEEE] border border-[#167D8D] text-[14px] text-[#071B2B] focus:outline-none focus:ring-2 focus:ring-[#167D8D]"
+            className="h-[46px] px-[14px] rounded-[11px] bg-[#FFFFFF] border border-[#167D8D] text-[14px] text-[#071B2B] focus:outline-none focus:ring-2 focus:ring-[#167D8D] transition-shadow"
           />
         </div>
 

@@ -42,7 +42,7 @@ export default async function PainelPage() {
               </Link>
               <Link
                 href="/"
-                className="inline-flex items-center justify-center h-[48px] px-6 rounded-[16px] bg-[#EEEEEE] border border-[#167D8D] text-[#071B2B] text-[15px] font-semibold"
+                className="inline-flex items-center justify-center h-[48px] px-6 rounded-[16px] bg-[#FFFFFF] border border-[#167D8D] hover:bg-[#E5F4F6] text-[#071B2B] text-[15px] font-semibold transition-colors"
               >
                 Voltar ao início
               </Link>

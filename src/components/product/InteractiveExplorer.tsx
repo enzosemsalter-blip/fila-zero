@@ -333,8 +333,8 @@ export function InteractiveExplorer({
                   <option value="Todas">Todas as cidades</option>
                   <option value="__geo__">
                     {geoStatus === "active"
-                      ? "Perto de mim (GPS ativo)"
-                      : "Perto de mim (usar GPS)"}
+                      ? "Perto de mim"
+                      : "Usar localização"}
                   </option>
                   {cities.map((c) => (
                     <option key={c} value={c}>

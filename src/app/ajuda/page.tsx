@@ -37,7 +37,7 @@ const FAQ_ITEMS = [
     id: "presencial",
     question: "E se alguém chegar ao estabelecimento sem usar o site?",
     answer:
-      "A equipe pode adicionar clientes presenciais diretamente pelo Painel do Estabelecimento. Eles entram na mesma fila em SQLite com senha sequencial, mantendo a ordem justa para todos.",
+      "A equipe pode adicionar clientes presenciais diretamente pelo Painel do Estabelecimento. Eles entram na mesma fila em tempo real, com senha sequencial, mantendo a ordem justa para todos.",
   },
   {
     id: "estabelecimento",

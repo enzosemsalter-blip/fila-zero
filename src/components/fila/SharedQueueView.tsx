@@ -105,7 +105,7 @@ export function SharedQueueView({
         </p>
       </div>
 
-      <div className="rounded-[20px] bg-[#EEEEEE] border border-[#167D8D] p-5 flex flex-col gap-2">
+      <div className="rounded-[20px] bg-[#FFFFFF] border border-[#167D8D] p-5 flex flex-col gap-2">
         <p className="text-[18px] font-bold text-[#071B2B]">
           {d.establishment.name} · {d.service.name}
         </p>

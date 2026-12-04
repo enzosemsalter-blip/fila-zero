@@ -88,7 +88,7 @@ export default async function EntrarNaFilaPage({
             Confira o serviço antes de confirmar sua vaga.
           </p>
 
-          <div className="rounded-[18px] bg-[#EEEEEE] border border-[rgba(7,27,43,0.23)] p-4 flex flex-col gap-1">
+          <div className="rounded-[18px] bg-[#FFFFFF] border border-[rgba(7,27,43,0.16)] p-4 flex flex-col gap-1">
             <p className="text-[16px] font-bold text-[#071B2B]">
               {place.name} · {service.name}
             </p>

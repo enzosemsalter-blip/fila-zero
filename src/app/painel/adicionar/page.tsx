@@ -22,7 +22,7 @@ export default async function PainelAdicionarPage() {
 
   return (
     <>
-      <Navbar user={user} activePath="/painel" />
+      <Navbar user={user} activePath="/painel/adicionar" />
       <main className="w-full max-w-[760px] mx-auto px-4 py-10">
         <Card tone="panel" className="flex flex-col gap-4">
           <Badge className="w-fit">ESTABELECIMENTO</Badge>

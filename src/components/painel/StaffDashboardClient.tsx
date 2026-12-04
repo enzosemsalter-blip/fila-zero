@@ -297,6 +297,7 @@ export function StaffDashboardClient({
                 </MagneticButton>
                 <MagneticButton
                   variant="secondary"
+                  disabled={busy}
                   onClick={() => setConfirmNoShowId(activeCall.id)}
                   className="h-[46px] px-5 text-[14px]"
                 >
@@ -305,21 +306,23 @@ export function StaffDashboardClient({
               </>
             )}
 
-            <MagneticButton
-              disabled={busy}
-              variant="ice"
-              onClick={() =>
-                runTicketAction(
-                  activeCall.id,
-                  "finish",
-                  "Atendimento encerrado",
-                  "A fila foi atualizada e está pronta para a próxima chamada."
-                )
-              }
-              className="h-[46px] px-5 text-[14px]"
-            >
-              Encerrar atendimento ✓
-            </MagneticButton>
+            {activeCall.status === "IN_SERVICE" && (
+              <MagneticButton
+                disabled={busy}
+                variant="ice"
+                onClick={() =>
+                  runTicketAction(
+                    activeCall.id,
+                    "finish",
+                    "Atendimento encerrado",
+                    "A fila foi atualizada e está pronta para a próxima chamada."
+                  )
+                }
+                className="h-[46px] px-5 text-[14px]"
+              >
+                Encerrar atendimento ✓
+              </MagneticButton>
+            )}
           </div>
         </SpotlightCard>
       )}
@@ -547,34 +550,48 @@ export function StaffDashboardClient({
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {t.status === "CALLED" && (
+                        <>
+                          <MagneticButton
+                            disabled={busy}
+                            onClick={() =>
+                              runTicketAction(
+                                t.id,
+                                "start",
+                                "Atendimento iniciado",
+                                `${t.guestName} iniciou atendimento.`
+                              )
+                            }
+                            className="h-[42px] px-4 text-[13px]"
+                          >
+                            Iniciar atendimento →
+                          </MagneticButton>
+                          <MagneticButton
+                            variant="secondary"
+                            disabled={busy}
+                            onClick={() => setConfirmNoShowId(t.id)}
+                            className="h-[42px] px-4 text-[13px]"
+                          >
+                            Ausência
+                          </MagneticButton>
+                        </>
+                      )}
+                      {t.status === "IN_SERVICE" && (
                         <MagneticButton
+                          variant="ice"
+                          disabled={busy}
                           onClick={() =>
                             runTicketAction(
                               t.id,
-                              "start",
-                              "Atendimento iniciado",
-                              `${t.guestName} iniciou atendimento.`
+                              "finish",
+                              "Atendimento encerrado",
+                              `${t.guestName} concluído.`
                             )
                           }
                           className="h-[42px] px-4 text-[13px]"
                         >
-                          Iniciar
+                          Concluir ✓
                         </MagneticButton>
                       )}
-                      <MagneticButton
-                        variant="ice"
-                        onClick={() =>
-                          runTicketAction(
-                            t.id,
-                            "finish",
-                            "Atendimento encerrado",
-                            `${t.guestName} concluído.`
-                          )
-                        }
-                        className="h-[42px] px-4 text-[13px]"
-                      >
-                        Concluir ✓
-                      </MagneticButton>
                     </div>
                   </SpotlightCard>
                 ))
@@ -790,7 +807,16 @@ export function StaffDashboardClient({
         title="Adicionar pessoa à fila"
         subtitle="Entrada presencial para quem chegou sem usar o celular."
       >
-        <WalkInForm slug={slug} services={data.services} />
+        <WalkInForm
+          slug={slug}
+          services={data.services}
+          embedded
+          onSuccess={() => refresh(false)}
+          onClose={() => {
+            setWalkInDrawerOpen(false);
+            refresh(false);
+          }}
+        />
       </Drawer>
 
       {/* Drawer: Configurar fila */}
@@ -808,6 +834,12 @@ export function StaffDashboardClient({
           initialAvgMinutes={data.queue.avgMinutesPerPerson}
           initialMaxSize={data.queue.maxSize}
           initialStatus={data.queue.status}
+          embedded
+          onSuccess={() => refresh(false)}
+          onClose={() => {
+            setSettingsDrawerOpen(false);
+            refresh(false);
+          }}
         />
       </Drawer>
     </div>

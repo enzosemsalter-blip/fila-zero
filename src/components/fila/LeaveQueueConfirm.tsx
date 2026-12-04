@@ -57,7 +57,7 @@ export function LeaveQueueConfirm({
           </Link>
           <Link
             href="/"
-            className="inline-flex items-center justify-center h-[50px] px-6 rounded-[16px] bg-[#EEEEEE] border border-[#167D8D] text-[#071B2B] text-[15px] font-semibold"
+            className="inline-flex items-center justify-center h-[50px] px-6 rounded-[16px] bg-[#FFFFFF] border border-[#167D8D] hover:bg-[#E5F4F6] text-[#071B2B] text-[15px] font-semibold transition-colors"
           >
             Voltar ao início
           </Link>
@@ -73,7 +73,7 @@ export function LeaveQueueConfirm({
         Ao sair, você libera sua vaga e perde sua posição atual.
       </p>
 
-      <div className="rounded-[16px] bg-[#EEEEEE] border border-[rgba(7,27,43,0.2)] p-4">
+      <div className="rounded-[16px] bg-[#FFFFFF] border border-[rgba(7,27,43,0.14)] p-4">
         <p className="font-bold text-[#071B2B]">{establishmentName}</p>
         <p className="text-[13px] text-[rgba(7,27,43,0.68)] mt-1">
           Sua vaga será liberada após a confirmação.
@@ -97,7 +97,7 @@ export function LeaveQueueConfirm({
         </button>
         <Link
           href="/minha-fila"
-          className="inline-flex items-center justify-center h-[50px] px-6 rounded-[16px] bg-[#EEEEEE] border border-[#167D8D] text-[#071B2B] text-[15px] font-semibold"
+          className="inline-flex items-center justify-center h-[50px] px-6 rounded-[16px] bg-[#FFFFFF] border border-[#167D8D] hover:bg-[#E5F4F6] text-[#071B2B] text-[15px] font-semibold transition-colors"
         >
           Continuar na fila
         </Link>
