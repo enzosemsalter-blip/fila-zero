@@ -135,3 +135,17 @@ export function isShareLinkActive(params: {
   if (params.revokedAt) return false;
   return params.ticketStatus === "WAITING" || params.ticketStatus === "CALLED";
 }
+
+export function calculateAverageRating(params: {
+  currentRating: number;
+  currentCount: number;
+  newStars: number;
+}): { rating: number; reviewCount: number } {
+  const safeCount = Math.max(0, params.currentCount);
+  const nextCount = safeCount + 1;
+  const total = params.currentRating * safeCount + params.newStars;
+  return {
+    rating: Math.round((total / nextCount) * 10) / 10,
+    reviewCount: nextCount,
+  };
+}

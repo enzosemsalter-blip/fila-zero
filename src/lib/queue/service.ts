@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { generateShareCode } from "@/lib/auth/crypto";
 import {
   ACTIVE_TICKET_STATUSES,
+  calculateAverageRating,
   calculateEffectiveAvgMinutes,
   calculatePeopleAhead,
   canJoinQueue,
@@ -529,6 +530,16 @@ export async function getEstablishmentDashboard(slug: string) {
   const avg = calculateEffectiveAvgMinutes(done, queue.avgMinutesPerPerson);
   const nowMs = Date.now();
 
+  const recentEvents = await prisma.queueEvent.findMany({
+    where: { ticket: { queueId: queue.id } },
+    include: {
+      ticket: { select: { code: true, guestName: true } },
+      actor: { select: { name: true } },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 15,
+  });
+
   return {
     establishment: {
       id: establishment.id,
@@ -573,7 +584,97 @@ export async function getEstablishmentDashboard(slug: string) {
       calledAt: t.calledAt?.toISOString() ?? null,
       startedAt: t.startedAt?.toISOString() ?? null,
     })),
+    recentEvents: recentEvents.map((ev) => ({
+      id: ev.id,
+      type: ev.type,
+      note: ev.note,
+      code: ev.ticket.code,
+      guestName: ev.ticket.guestName,
+      actorName: ev.actor?.name ?? "Sistema",
+      createdAt: ev.createdAt.toISOString(),
+    })),
   };
+}
+
+export async function listEstablishmentReviews(slug: string) {
+  const establishment = await prisma.establishment.findUnique({
+    where: { slug },
+    select: { id: true, rating: true, reviewCount: true },
+  });
+  if (!establishment) return null;
+
+  const reviews = await prisma.review.findMany({
+    where: { establishmentId: establishment.id },
+    include: { user: { select: { name: true } } },
+    orderBy: { createdAt: "desc" },
+    take: 12,
+  });
+
+  return {
+    rating: establishment.rating,
+    reviewCount: establishment.reviewCount,
+    reviews: reviews.map((r) => ({
+      id: r.id,
+      authorName: r.user.name,
+      stars: r.stars,
+      comment: r.comment,
+      createdAt: r.createdAt.toISOString(),
+    })),
+  };
+}
+
+export async function createEstablishmentReview(params: {
+  slug: string;
+  userId: number;
+  stars: number;
+  comment?: string;
+}) {
+  return prisma.$transaction(async (tx) => {
+    const establishment = await tx.establishment.findUnique({
+      where: { slug: params.slug },
+      select: { id: true, rating: true, reviewCount: true },
+    });
+    if (!establishment) {
+      return { ok: false as const, error: "Estabelecimento não encontrado." };
+    }
+
+    const review = await tx.review.create({
+      data: {
+        establishmentId: establishment.id,
+        userId: params.userId,
+        stars: params.stars,
+        comment: params.comment?.trim() || null,
+      },
+      include: { user: { select: { name: true } } },
+    });
+
+    const nextAvg = calculateAverageRating({
+      currentRating: establishment.rating,
+      currentCount: establishment.reviewCount,
+      newStars: params.stars,
+    });
+
+    await tx.establishment.update({
+      where: { id: establishment.id },
+      data: {
+        rating: nextAvg.rating,
+        reviewCount: nextAvg.reviewCount,
+      },
+    });
+
+    return {
+      ok: true as const,
+      rating: nextAvg.rating,
+      reviewCount: nextAvg.reviewCount,
+      review: {
+        id: review.id,
+        authorName: review.user.name,
+        stars: review.stars,
+        comment: review.comment,
+        createdAt: review.createdAt.toISOString(),
+      },
+    };
+  });
 }
 
 export async function transitionTicketByStaff(params: {

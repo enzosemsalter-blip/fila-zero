@@ -434,14 +434,31 @@ async function main() {
     },
   });
 
-  // Avaliação inicial
-  await prisma.review.create({
-    data: {
-      userId: alex.id,
-      establishmentId: horizonte.id,
-      stars: 5,
-      comment: "Entrei na fila de casa e fui atendido sem esperar na recepção.",
-    },
+  // Avaliações iniciais
+  await prisma.review.createMany({
+    data: [
+      {
+        userId: alex.id,
+        establishmentId: horizonte.id,
+        stars: 5,
+        comment: "Entrei na fila de casa e fui atendido sem esperar na recepção.",
+        createdAt: minsAgo(120),
+      },
+      {
+        userId: helena.id,
+        establishmentId: horizonte.id,
+        stars: 5,
+        comment: "Previsão de tempo bateu certinho com o horário da consulta.",
+        createdAt: minsAgo(60),
+      },
+      {
+        userId: alex.id,
+        establishmentId: vilaBela.id,
+        stars: 5,
+        comment: "Cheguei faltando 1 pessoa e sentei na cadeira na hora.",
+        createdAt: minsAgo(35),
+      },
+    ],
   });
 
   console.log("Seed concluído com sucesso! Banco pronto em:", dbPath);

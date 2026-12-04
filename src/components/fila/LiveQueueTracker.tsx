@@ -2,8 +2,27 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Badge, Card, LiveDot } from "@/components/ui/Primitives";
+import { motion } from "motion/react";
+import {
+  Bell,
+  Check,
+  Copy,
+  MapPin,
+  RefreshCw,
+  Share2,
+  Volume2,
+} from "lucide-react";
+import { Badge, LiveDot } from "@/components/ui/Primitives";
 import { ConnectionBanner } from "@/components/ui/ConnectionBanner";
+import { CountUp } from "@/components/motion/CountUp";
+import { SpotlightCard } from "@/components/motion/SpotlightCard";
+import { MagneticButton } from "@/components/motion/MagneticButton";
+import { AnimatedList, AnimatedListItem } from "@/components/motion/AnimatedList";
+import { LinearProgress } from "@/components/material/LinearProgress";
+import { Switch } from "@/components/material/Switch";
+import { Dialog } from "@/components/material/Dialog";
+import { Drawer } from "@/components/material/Drawer";
+import { useToast } from "@/components/material/ToastProvider";
 import type { TicketStatus } from "@/lib/validators";
 
 export interface TicketLiveDTO {
@@ -37,39 +56,86 @@ export interface TicketLiveDTO {
   updatedAt: string;
 }
 
+function playSoftChime() {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext })
+        .webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+
+    const notes = [587.33, 880]; // D5 -> A5 suave
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.08, now + idx * 0.14 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.14);
+      osc.stop(now + idx * 0.14 + 0.38);
+    });
+  } catch {
+    // áudio bloqueado pelo navegador
+  }
+}
+
 export function LiveQueueTracker({
   initialTicket,
 }: {
   initialTicket: TicketLiveDTO | null;
 }) {
+  const { toast } = useToast();
   const [ticket, setTicket] = useState<TicketLiveDTO | null>(initialTicket);
   const [fetchError, setFetchError] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [demoFeedback, setDemoFeedback] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [cycleProgress, setCycleProgress] = useState(15);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
+  const [shareDrawerOpen, setShareDrawerOpen] = useState(false);
+  const [shareToken, setShareToken] = useState<string | null>(
+    initialTicket?.shareToken ?? null
+  );
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedShare, setCopiedShare] = useState(false);
   const notifiedKeyRef = useRef<string | null>(null);
 
-  const poll = useCallback(async () => {
+  const poll = useCallback(async (manual = false) => {
+    if (manual) setRefreshing(true);
     try {
       const res = await fetch("/api/tickets/active", { cache: "no-store" });
       if (!res.ok) throw new Error("fetch failed");
       const data = await res.json();
       setTicket(data.ticket ?? null);
+      if (data.ticket?.shareToken) setShareToken(data.ticket.shareToken);
       setFetchError(false);
+      setCycleProgress(0);
     } catch {
       setFetchError(true);
+    } finally {
+      if (manual) setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    const id = setInterval(poll, 4000);
-    return () => clearInterval(id);
+    const pollId = window.setInterval(() => poll(false), 4000);
+    const barId = window.setInterval(() => {
+      setCycleProgress((p) => (p >= 100 ? 0 : Math.min(100, p + 12.5)));
+    }, 500);
+    return () => {
+      window.clearInterval(pollId);
+      window.clearInterval(barId);
+    };
   }, [poll]);
 
   useEffect(() => {
-    if (!ticket || !ticket.notifyEnabled) return;
-    if (typeof window === "undefined" || !("Notification" in window)) return;
-    if (Notification.permission !== "granted") return;
-
+    if (!ticket) return;
     const triggerKey =
       ticket.status === "CALLED"
         ? `called-${ticket.id}`
@@ -77,8 +143,19 @@ export function LiveQueueTracker({
         ? `near-${ticket.id}-${ticket.peopleAhead}`
         : null;
 
-    if (triggerKey && notifiedKeyRef.current !== triggerKey) {
-      notifiedKeyRef.current = triggerKey;
+    if (!triggerKey || notifiedKeyRef.current === triggerKey) return;
+    notifiedKeyRef.current = triggerKey;
+
+    if (soundEnabled) {
+      playSoftChime();
+    }
+
+    if (
+      ticket.notifyEnabled &&
+      typeof window !== "undefined" &&
+      "Notification" in window &&
+      Notification.permission === "granted"
+    ) {
       new Notification(
         ticket.status === "CALLED"
           ? `É sua vez na ${ticket.establishment.name}!`
@@ -91,14 +168,19 @@ export function LiveQueueTracker({
         }
       );
     }
-  }, [ticket]);
+  }, [ticket, soundEnabled]);
 
   async function handleOnTheWay() {
     if (!ticket) return;
     setBusy("way");
     try {
       await fetch(`/api/tickets/${ticket.id}/on-the-way`, { method: "POST" });
-      await poll();
+      toast({
+        title: "Estabelecimento avisado!",
+        description: "A equipe já sabe que você está a caminho.",
+        variant: "success",
+      });
+      await poll(false);
     } finally {
       setBusy(null);
     }
@@ -114,18 +196,92 @@ export function LiveQueueTracker({
         body: JSON.stringify({ slug: ticket.establishment.slug }),
       });
       const data = await res.json();
-      setDemoFeedback(data.message ?? null);
-      await poll();
+      toast({
+        title: "Fila atualizada (demo)",
+        description: data.message ?? "Avanço registrado no SQLite.",
+        variant: "info",
+      });
+      await poll(false);
     } finally {
       setBusy(null);
     }
+  }
+
+  async function handleConfirmLeave() {
+    if (!ticket) return;
+    setBusy("leave");
+    try {
+      const res = await fetch(`/api/tickets/${ticket.id}/leave`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        setLeaveDialogOpen(false);
+        toast({
+          title: "Você saiu da fila",
+          description: "Sua vaga foi liberada.",
+          variant: "default",
+        });
+        await poll(false);
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleCopyCode() {
+    if (!ticket) return;
+    await navigator.clipboard.writeText(ticket.code);
+    setCopiedCode(true);
+    toast({
+      title: `Código ${ticket.code} copiado!`,
+      description: "Apresente este código na recepção ao chegar.",
+      variant: "success",
+    });
+    window.setTimeout(() => setCopiedCode(false), 2000);
+  }
+
+  async function handleOpenShare() {
+    if (!ticket) return;
+    setShareDrawerOpen(true);
+    if (!shareToken) {
+      const res = await fetch(`/api/tickets/${ticket.id}/share`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (data.token) setShareToken(data.token);
+    }
+  }
+
+  async function handleCopyShareUrl() {
+    if (!shareToken) return;
+    const url = `${window.location.origin}/f/${shareToken}`;
+    await navigator.clipboard.writeText(url);
+    setCopiedShare(true);
+    toast({
+      title: "Link copiado!",
+      description: "Cole em uma conversa para acompanhar ao vivo.",
+      variant: "success",
+    });
+    window.setTimeout(() => setCopiedShare(false), 2000);
+  }
+
+  async function handleRevokeShare() {
+    if (!ticket) return;
+    await fetch(`/api/tickets/${ticket.id}/share`, { method: "DELETE" });
+    setShareToken(null);
+    setShareDrawerOpen(false);
+    toast({
+      title: "Compartilhamento encerrado",
+      description: "O link público anterior foi desativado.",
+      variant: "info",
+    });
   }
 
   if (!ticket) {
     return (
       <div className="flex flex-col gap-5">
         <ConnectionBanner hasError={fetchError} />
-        <Card tone="base" className="max-w-[640px] flex flex-col gap-4">
+        <SpotlightCard tone="white" className="max-w-[660px] flex flex-col gap-4">
           <Badge className="w-fit">SUA FILA</Badge>
           <h1 className="text-[32px] font-bold text-[#071B2B]">
             Nenhuma fila ativa
@@ -134,25 +290,22 @@ export function LiveQueueTracker({
             Você ainda não entrou em nenhuma fila neste navegador. Escolha um estabelecimento para acompanhar a espera ao vivo.
           </p>
           <div className="flex flex-wrap gap-3 pt-2">
-            <Link
-              href="/"
-              className="inline-flex items-center justify-center h-[52px] px-6 rounded-[16px] bg-[#071B2B] text-[#EEEEEE] text-[15px] font-semibold"
-            >
+            <MagneticButton href="/" className="h-[50px] px-6">
               Buscar filas →
-            </Link>
-            <Link
+            </MagneticButton>
+            <MagneticButton
               href="/entrar"
-              className="inline-flex items-center justify-center h-[52px] px-6 rounded-[16px] bg-[#EEEEEE] border border-[#167D8D] text-[#071B2B] text-[15px] font-semibold"
+              variant="secondary"
+              className="h-[50px] px-6"
             >
               Entrar na minha conta
-            </Link>
+            </MagneticButton>
           </div>
-        </Card>
+        </SpotlightCard>
       </div>
     );
   }
 
-  // Estados terminais (CANCELLED, NO_SHOW, DONE)
   if (
     ticket.status === "CANCELLED" ||
     ticket.status === "NO_SHOW" ||
@@ -175,13 +328,13 @@ export function LiveQueueTracker({
     return (
       <div className="flex flex-col gap-5">
         <ConnectionBanner hasError={fetchError} />
-        <Card tone="panel" className="max-w-[680px] flex flex-col gap-4">
+        <SpotlightCard tone="panel" className="max-w-[680px] flex flex-col gap-4">
           <Badge className="w-fit">
             {ticket.status === "NO_SHOW" ? "AUSÊNCIA REGISTRADA" : "FILA ENCERRADA"}
           </Badge>
           <h1 className="text-[32px] font-bold text-[#071B2B]">{title}</h1>
           <p className="text-[15px] text-[rgba(7,27,43,0.76)]">{subtitle}</p>
-          <div className="rounded-[16px] bg-[#EEEEEE] border border-[rgba(7,27,43,0.2)] p-4">
+          <div className="rounded-[16px] bg-[#FFFFFF] border border-[rgba(7,27,43,0.12)] p-4">
             <p className="text-[14px] font-semibold text-[#071B2B]">
               {ticket.establishment.name} · {ticket.service.name}
             </p>
@@ -190,96 +343,120 @@ export function LiveQueueTracker({
             </p>
           </div>
           <div className="flex flex-wrap gap-3 pt-2">
-            <Link
+            <MagneticButton
               href={`/lugar/${ticket.establishment.slug}`}
-              className="inline-flex items-center justify-center h-[50px] px-6 rounded-[16px] bg-[#071B2B] text-[#EEEEEE] text-[15px] font-semibold"
+              className="h-[50px] px-6"
             >
               Ver o estabelecimento
-            </Link>
-            <Link
+            </MagneticButton>
+            <MagneticButton
               href="/"
-              className="inline-flex items-center justify-center h-[50px] px-6 rounded-[16px] bg-[#EEEEEE] border border-[#167D8D] text-[#071B2B] text-[15px] font-semibold"
+              variant="secondary"
+              className="h-[50px] px-6"
             >
               Voltar ao início
-            </Link>
+            </MagneticButton>
           </div>
-        </Card>
+        </SpotlightCard>
       </div>
     );
   }
 
-  // Estado CALLED / IN_SERVICE ("É sua vez!")
   if (ticket.status === "CALLED" || ticket.status === "IN_SERVICE") {
     return (
       <div className="flex flex-col gap-6">
         <ConnectionBanner hasError={fetchError} />
 
-        <Card tone="active" className="max-w-[760px] flex flex-col gap-5 p-7 md:p-9">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <Badge variant="dark">
-              ● {ticket.status === "IN_SERVICE" ? "ATENDIMENTO INICIADO" : "É SUA VEZ"}
-            </Badge>
-            <span className="text-[13px] font-semibold text-[#071B2B]">
-              {ticket.establishment.name} · {ticket.service.name}
-            </span>
-          </div>
+        <motion.div
+          initial={{ opacity: 0, scale: 0.98 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.25 }}
+        >
+          <SpotlightCard
+            tone="active"
+            className="max-w-[780px] flex flex-col gap-5 p-7 md:p-9"
+          >
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <Badge variant="dark">
+                ●{" "}
+                {ticket.status === "IN_SERVICE"
+                  ? "ATENDIMENTO INICIADO"
+                  : "É SUA VEZ"}
+              </Badge>
+              <span className="text-[13px] font-semibold text-[#071B2B]">
+                {ticket.establishment.name} · {ticket.service.name}
+              </span>
+            </div>
 
-          <div>
-            <h1 className="text-[34px] md:text-[42px] font-bold text-[#071B2B] leading-[1.1]">
-              {ticket.status === "IN_SERVICE"
-                ? "Atendimento em andamento."
-                : "Chegou sua vez!"}
-            </h1>
-            <p className="text-[17px] text-[rgba(7,27,43,0.76)] mt-2">
-              {ticket.status === "IN_SERVICE"
-                ? `Você já está sendo atendido por ${ticket.establishment.name}.`
-                : `A equipe da ${ticket.establishment.name} está pronta para atender você. Dirija-se à recepção.`}
-            </p>
-          </div>
-
-          <div className="rounded-[20px] bg-[#071B2B] text-[#EEEEEE] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <p className="text-[12px] font-bold tracking-wider text-[#B9E4E8]">
-                CHAMADO AGORA
-              </p>
-              <p className="text-[38px] font-bold leading-tight mt-1">
-                {ticket.code}
+              <h1 className="text-[34px] md:text-[42px] font-bold text-[#071B2B] leading-[1.1]">
+                {ticket.status === "IN_SERVICE"
+                  ? "Atendimento em andamento."
+                  : "Chegou sua vez!"}
+              </h1>
+              <p className="text-[17px] text-[rgba(7,27,43,0.76)] mt-2">
+                {ticket.status === "IN_SERVICE"
+                  ? `Você já está sendo atendido por ${ticket.establishment.name}.`
+                  : `A equipe da ${ticket.establishment.name} está pronta para atender você. Dirija-se à recepção.`}
               </p>
             </div>
-            <div className="text-[14px] text-[#B9E4E8]">
-              <p className="font-semibold text-[#EEEEEE]">{ticket.guestName}</p>
-              <p>Mostre seu código da fila ao chegar.</p>
+
+            <div className="rounded-[20px] bg-[#071B2B] text-[#EEEEEE] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <p className="text-[12px] font-bold tracking-wider text-[#B9E4E8]">
+                  CHAMADO AGORA
+                </p>
+                <p className="text-[38px] font-bold leading-tight mt-1 tabular-nums">
+                  {ticket.code}
+                </p>
+              </div>
+              <div className="flex flex-col sm:items-end gap-2">
+                <p className="font-semibold text-[#EEEEEE]">{ticket.guestName}</p>
+                <p className="text-[13px] text-[#B9E4E8]">
+                  Mostre seu código da fila ao chegar.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleCopyCode}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-white/10 hover:bg-white/20 text-[12px] font-semibold w-fit"
+                >
+                  {copiedCode ? (
+                    <>
+                      <Check className="size-3.5" /> Copiado
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="size-3.5" /> Copiar código
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
-          </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-            <Link
-              href={`/lugar/${ticket.establishment.slug}`}
-              className="text-[14px] font-semibold text-[#071B2B] underline underline-offset-4"
-            >
-              Ver orientações do estabelecimento
-            </Link>
-            <button
-              type="button"
-              onClick={handleAdvanceDemo}
-              disabled={busy === "demo"}
-              className="text-[14px] font-semibold text-[#167D8D] underline underline-offset-4"
-            >
-              {busy === "demo" ? "Avançando..." : "Simular próximo passo (demo)"}
-            </button>
-          </div>
-
-          {demoFeedback && (
-            <p className="text-[13px] font-semibold text-[#071B2B] bg-[#EEEEEE] rounded-[12px] px-4 py-2">
-              {demoFeedback}
-            </p>
-          )}
-        </Card>
+            <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+              <Link
+                href={`/lugar/${ticket.establishment.slug}`}
+                className="text-[14px] font-semibold text-[#071B2B] underline underline-offset-4"
+              >
+                Ver orientações do estabelecimento
+              </Link>
+              <button
+                type="button"
+                onClick={handleAdvanceDemo}
+                disabled={busy === "demo"}
+                className="text-[14px] font-semibold text-[#167D8D] underline underline-offset-4"
+              >
+                {busy === "demo"
+                  ? "Avançando..."
+                  : "Simular próximo passo (demo)"}
+              </button>
+            </div>
+          </SpotlightCard>
+        </motion.div>
       </div>
     );
   }
 
-  // Estado WAITING (normal ou quase sua vez)
   const isAlmostTurn = ticket.peopleAhead <= 1;
   const visibleWaiters = Math.min(ticket.peopleAhead, 4);
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
@@ -287,7 +464,7 @@ export function LiveQueueTracker({
   )}`;
 
   return (
-    <div className="flex flex-col gap-[28px]">
+    <div className="flex flex-col gap-[26px]">
       <ConnectionBanner hasError={fetchError} />
 
       {/* Título e ação sair */}
@@ -316,32 +493,62 @@ export function LiveQueueTracker({
           </p>
         </div>
 
-        <div className="flex items-center gap-3 text-[14px]">
-          <span className="text-[rgba(7,27,43,0.68)]">Precisa cancelar?</span>
-          <Link
-            href="/minha-fila/sair"
-            className="font-semibold text-[#071B2B] underline underline-offset-4"
+        <div className="flex flex-wrap items-center gap-4 text-[14px]">
+          <div className="inline-flex items-center gap-2 bg-[#FFFFFF] border border-[rgba(7,27,43,0.10)] rounded-[14px] px-3 py-1.5">
+            <Volume2 className="size-4 text-[#167D8D]" />
+            <span className="text-[13px] font-semibold text-[#071B2B]">
+              Som ao chamar
+            </span>
+            <Switch
+              checked={soundEnabled}
+              onChange={setSoundEnabled}
+              label="Ativar aviso sonoro ao chamar"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setLeaveDialogOpen(true)}
+            className="font-semibold text-[#071B2B] underline underline-offset-4 hover:text-[#167D8D]"
           >
             Sair da fila
-          </Link>
+          </button>
         </div>
       </section>
 
       {/* Card central */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-[28px] items-start">
-        <div className="lg:col-span-5 flex flex-col gap-3">
-          <p className="text-[18px] font-semibold text-[#071B2B]">
-            {ticket.establishment.name}
-          </p>
-          <p className="text-[14px] text-[rgba(7,27,43,0.68)]">
-            {ticket.service.name} · {ticket.guestName}
-          </p>
+        <SpotlightCard
+          tone="white"
+          className="lg:col-span-5 flex flex-col gap-4"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-[18px] font-bold text-[#071B2B]">
+                {ticket.establishment.name}
+              </p>
+              <p className="text-[14px] text-[rgba(7,27,43,0.68)]">
+                {ticket.service.name} · {ticket.guestName}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => poll(true)}
+              title="Atualizar agora"
+              className="size-9 rounded-[12px] bg-[#F2F4F5] hover:bg-[#E5F4F6] text-[#167D8D] inline-flex items-center justify-center transition-colors"
+            >
+              <RefreshCw
+                className={`size-4 ${refreshing ? "animate-spin" : ""}`}
+              />
+            </button>
+          </div>
 
-          <div className="flex items-center gap-2 py-2">
+          <div className="flex items-center gap-2 py-1">
             <span className="text-[24px] font-semibold text-[#167D8D]">~</span>
-            <span className="text-[64px] md:text-[72px] font-bold text-[#167D8D] leading-none">
-              {ticket.estimatedWait}
-            </span>
+            <CountUp
+              value={ticket.estimatedWait}
+              className="text-[64px] md:text-[72px] font-bold text-[#167D8D] leading-none"
+            />
             <div className="flex flex-col leading-tight">
               <span className="text-[20px] font-semibold text-[#071B2B]">min</span>
               <span className="text-[14px] text-[rgba(7,27,43,0.68)]">
@@ -350,68 +557,62 @@ export function LiveQueueTracker({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <LiveDot />
-            <span className="text-[13px] font-semibold text-[#071B2B]">
-              Atualizado agora (a cada 4s)
-            </span>
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between text-[12px]">
+              <span className="inline-flex items-center gap-2 font-semibold text-[#071B2B]">
+                <LiveDot /> Atualizado agora (a cada 4s)
+              </span>
+            </div>
+            <LinearProgress progress={cycleProgress} />
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 pt-2">
-            <button
-              type="button"
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <MagneticButton
               onClick={handleOnTheWay}
               disabled={ticket.onTheWay || busy === "way"}
-              className={`h-[52px] px-6 rounded-[16px] text-[15px] font-semibold transition-all ${
-                ticket.onTheWay
-                  ? "bg-[#B9E4E8] border border-[#167D8D] text-[#071B2B]"
-                  : "bg-[#071B2B] text-[#EEEEEE] hover:opacity-95"
-              }`}
+              variant={ticket.onTheWay ? "ice" : "primary"}
+              className="h-[50px] px-5"
             >
               {ticket.onTheWay
                 ? "✓ A caminho sinalizado"
                 : busy === "way"
                 ? "Enviando..."
                 : "Estou a caminho →"}
-            </button>
+            </MagneticButton>
 
             <Link
               href="/minha-fila/avisos"
-              className="text-[14px] font-semibold text-[#071B2B] hover:underline"
+              className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#071B2B] hover:text-[#167D8D]"
             >
-              {ticket.notifyEnabled
-                ? "Avisos ativados ●"
-                : "Avisar quando estiver perto ●"}
+              <Bell className="size-4 text-[#167D8D]" />
+              {ticket.notifyEnabled ? "Avisos ativados" : "Ativar avisos"}
             </Link>
           </div>
 
-          <div className="flex flex-wrap items-center gap-5 pt-2">
+          <div className="flex flex-wrap items-center gap-5 pt-2 border-t border-[rgba(7,27,43,0.08)]">
             <button
               type="button"
               onClick={handleAdvanceDemo}
               disabled={busy === "demo"}
-              className="text-[14px] font-semibold text-[#071B2B] underline underline-offset-4 text-left"
+              className="text-[13px] font-semibold text-[#167D8D] underline underline-offset-4 text-left"
             >
               {busy === "demo" ? "Avançando fila..." : "Simular avanço da fila"}
             </button>
             <Link
               href="/minha-fila/opcoes"
-              className="text-[14px] font-semibold text-[rgba(7,27,43,0.68)] underline underline-offset-4"
+              className="text-[13px] font-semibold text-[rgba(7,27,43,0.68)] underline underline-offset-4"
             >
               Opções da fila
             </Link>
           </div>
-
-          {demoFeedback && (
-            <p className="text-[13px] font-semibold text-[#071B2B] bg-[#B9E4E8] rounded-[12px] px-3 py-2 mt-1">
-              {demoFeedback}
-            </p>
-          )}
-        </div>
+        </SpotlightCard>
 
         {/* Visualizador de posição */}
         <div className="lg:col-span-7">
-          <Card tone="panel" className="p-[24px] md:p-[28px] flex flex-col gap-6">
+          <SpotlightCard
+            tone="panel"
+            className="p-[24px] md:p-[28px] flex flex-col gap-6"
+          >
             <div className="flex items-center justify-between text-[12px] font-bold">
               <span className="text-[rgba(7,27,43,0.68)]">ATENDIMENTO</span>
               <span className="text-[#071B2B]">SUA POSIÇÃO</span>
@@ -425,44 +626,53 @@ export function LiveQueueTracker({
                 </span>
               </div>
 
-              <div className="h-[3px] flex-1 min-w-[24px] bg-[rgba(22,125,141,0.38)]" />
+              <div className="h-[3px] flex-1 min-w-[20px] bg-[rgba(22,125,141,0.35)]" />
 
-              {Array.from({ length: visibleWaiters }).map((_, i) => (
-                <div
-                  key={i}
-                  className="flex flex-col items-center gap-1.5 shrink-0 w-[48px]"
-                >
-                  <img
-                    src="/assets/pessoa-na-fila.svg"
-                    alt="Pessoa"
-                    width={32}
-                    height={40}
-                  />
-                  <span className="text-[11px] text-[rgba(7,27,43,0.68)]">
-                    Pessoa
-                  </span>
-                </div>
-              ))}
+              <AnimatedList className="flex items-center gap-2">
+                {Array.from({ length: visibleWaiters }).map((_, i) => (
+                  <AnimatedListItem
+                    key={`waiter-${i}`}
+                    itemKey={`waiter-${i}`}
+                    index={i}
+                    className="flex flex-col items-center gap-1.5 shrink-0 w-[44px]"
+                  >
+                    <img
+                      src="/assets/pessoa-na-fila.svg"
+                      alt="Pessoa"
+                      width={32}
+                      height={40}
+                    />
+                    <span className="text-[11px] text-[rgba(7,27,43,0.68)]">
+                      Pessoa
+                    </span>
+                  </AnimatedListItem>
+                ))}
+              </AnimatedList>
 
               {ticket.peopleAhead > 4 && (
                 <Badge>+{ticket.peopleAhead - 4}</Badge>
               )}
 
-              <div className="h-[3px] flex-1 min-w-[24px] bg-[#167D8D]" />
+              <div className="h-[3px] flex-1 min-w-[20px] bg-[#167D8D]" />
 
-              <div className="flex flex-col items-center gap-1.5 shrink-0 w-[52px]">
+              <div className="relative flex flex-col items-center gap-1.5 shrink-0 w-[56px]">
+                <span
+                  aria-hidden="true"
+                  className="animate-pulse-ring absolute top-1 size-[44px] rounded-[16px] bg-[#167D8D]/25"
+                />
                 <img
                   src="/assets/avatar-voce.svg"
                   alt="Você"
                   width={44}
                   height={48}
+                  className="relative z-10"
                 />
                 <span className="text-[12px] font-bold text-[#071B2B]">
                   Você
                 </span>
               </div>
 
-              <div className="h-[3px] flex-1 min-w-[24px] bg-[rgba(22,125,141,0.38)]" />
+              <div className="h-[3px] flex-1 min-w-[20px] bg-[rgba(22,125,141,0.35)]" />
 
               <div className="flex flex-col items-center gap-2 shrink-0">
                 <Badge>✦</Badge>
@@ -473,7 +683,7 @@ export function LiveQueueTracker({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-[15px] font-semibold text-[#071B2B]">
+              <p className="text-[15px] font-semibold text-[#071B2B] tabular-nums">
                 {ticket.peopleAhead === 0
                   ? "Nenhuma pessoa na sua frente — você é o próximo!"
                   : ticket.peopleAhead === 1
@@ -483,21 +693,26 @@ export function LiveQueueTracker({
               <Badge>Atualiza automaticamente</Badge>
             </div>
 
-            <div className="rounded-[24px] bg-[rgba(185,228,232,0.34)] border border-[rgba(7,27,43,0.23)] p-4 flex flex-wrap items-center gap-3">
+            <div className="rounded-[20px] bg-[#FFFFFF] border border-[rgba(7,27,43,0.10)] p-4 flex flex-wrap items-center gap-3">
               <Badge>DICA</Badge>
               <p className="text-[15px] font-semibold text-[#071B2B]">
                 Quando restar 1 pessoa, venha para o local.
               </p>
             </div>
-          </Card>
+          </SpotlightCard>
         </div>
       </section>
 
       {/* Rodapé contexto fila */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-[18px]">
-        <Card tone="base" className="p-[18px] flex items-center justify-between gap-4">
+        <SpotlightCard
+          tone="white"
+          className="p-[18px] flex items-center justify-between gap-4"
+        >
           <div className="flex items-center gap-[14px]">
-            <Badge>⌖</Badge>
+            <Badge>
+              <MapPin className="size-4" />
+            </Badge>
             <div>
               <p className="text-[16px] font-semibold text-[#071B2B]">
                 {ticket.establishment.name}
@@ -511,29 +726,129 @@ export function LiveQueueTracker({
             href={mapsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[14px] font-semibold text-[#071B2B] hover:underline whitespace-nowrap"
+            className="text-[14px] font-semibold text-[#071B2B] hover:text-[#167D8D] whitespace-nowrap"
           >
             Abrir mapa →
           </a>
-        </Card>
+        </SpotlightCard>
 
-        <Card tone="base" className="p-[18px] flex items-center justify-between gap-4">
+        <SpotlightCard
+          tone="white"
+          className="p-[18px] flex items-center justify-between gap-4"
+        >
           <div>
             <p className="text-[12px] font-bold text-[rgba(7,27,43,0.68)]">
               SEU CÓDIGO
             </p>
-            <p className="text-[20px] font-bold text-[#071B2B] mt-1">
+            <button
+              type="button"
+              onClick={handleCopyCode}
+              className="inline-flex items-center gap-2 text-[22px] font-bold text-[#071B2B] mt-0.5 tabular-nums hover:text-[#167D8D]"
+            >
               {ticket.code}
+              {copiedCode ? (
+                <Check className="size-4 text-[#167D8D]" />
+              ) : (
+                <Copy className="size-4 text-[rgba(7,27,43,0.45)]" />
+              )}
+            </button>
+          </div>
+          <MagneticButton
+            variant="ice"
+            onClick={handleOpenShare}
+            className="h-[40px] px-4 text-[13px]"
+          >
+            <Share2 className="size-4" />
+            Compartilhar
+          </MagneticButton>
+        </SpotlightCard>
+      </section>
+
+      {/* Dialog rápido: Sair da fila */}
+      <Dialog
+        open={leaveDialogOpen}
+        onClose={() => setLeaveDialogOpen(false)}
+        badge="SUA FILA"
+        title="Sair da fila?"
+        description="Ao sair, você libera sua vaga e perde sua posição atual."
+        footer={
+          <>
+            <MagneticButton
+              variant="secondary"
+              onClick={() => setLeaveDialogOpen(false)}
+              className="h-[44px] px-5"
+            >
+              Continuar na fila
+            </MagneticButton>
+            <MagneticButton
+              onClick={handleConfirmLeave}
+              disabled={busy === "leave"}
+              className="h-[44px] px-5"
+            >
+              {busy === "leave" ? "Liberando..." : "Confirmar saída"}
+            </MagneticButton>
+          </>
+        }
+      >
+        <div className="rounded-[16px] bg-[#F2F4F5] border border-[rgba(7,27,43,0.10)] p-4">
+          <p className="font-bold text-[#071B2B]">{ticket.establishment.name}</p>
+          <p className="text-[13px] text-[rgba(7,27,43,0.68)] mt-1">
+            Código {ticket.code} · {ticket.service.name}
+          </p>
+        </div>
+      </Dialog>
+
+      {/* Drawer rápido: Compartilhar fila */}
+      <Drawer
+        open={shareDrawerOpen}
+        onClose={() => setShareDrawerOpen(false)}
+        title="Compartilhar minha fila"
+        subtitle="Quem abrir o link pode acompanhar sua posição ao vivo."
+      >
+        <div className="flex flex-col gap-5">
+          <div className="rounded-[18px] bg-[#E5F4F6] border border-[#167D8D]/40 p-4">
+            <p className="text-[12px] font-bold text-[#071B2B]">
+              LINK DE ACOMPANHAMENTO
+            </p>
+            <p className="text-[14px] font-semibold text-[#167D8D] break-all mt-1">
+              {shareToken ? `/f/${shareToken}` : "Gerando link..."}
+            </p>
+            <p className="text-[12px] text-[rgba(7,27,43,0.68)] mt-2">
+              O link expira automaticamente quando você for chamado ou sair da fila.
             </p>
           </div>
-          <Link
-            href="/minha-fila/compartilhar"
-            className="inline-flex items-center justify-center h-[36px] px-4 rounded-[16px] bg-[#B9E4E8] text-[13px] font-semibold text-[#071B2B] hover:opacity-90"
-          >
-            Compartilhar
-          </Link>
-        </Card>
-      </section>
+
+          <div className="flex flex-col gap-2.5">
+            <MagneticButton
+              onClick={handleCopyShareUrl}
+              disabled={!shareToken}
+              className="h-[48px] w-full"
+            >
+              {copiedShare ? "✓ Link copiado!" : "Copiar link de acompanhamento"}
+            </MagneticButton>
+
+            {shareToken && (
+              <MagneticButton
+                href={`/f/${shareToken}`}
+                variant="secondary"
+                className="h-[48px] w-full"
+              >
+                Ver como o link aparece →
+              </MagneticButton>
+            )}
+
+            {shareToken && (
+              <button
+                type="button"
+                onClick={handleRevokeShare}
+                className="mt-2 text-[13px] font-semibold text-[rgba(7,27,43,0.68)] hover:text-[#071B2B] underline underline-offset-4"
+              >
+                Encerrar compartilhamento
+              </button>
+            )}
+          </div>
+        </div>
+      </Drawer>
     </div>
   );
 }

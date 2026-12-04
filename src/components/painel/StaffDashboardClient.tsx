@@ -1,9 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { Badge, Card, LiveDot, QueueAvatarRow } from "@/components/ui/Primitives";
+import { motion } from "motion/react";
+import { History, Plus, RefreshCw, Settings2, Users } from "lucide-react";
+import { Badge, LiveDot, QueueAvatarRow } from "@/components/ui/Primitives";
 import { ConnectionBanner } from "@/components/ui/ConnectionBanner";
+import { CountUp } from "@/components/motion/CountUp";
+import { SpotlightCard } from "@/components/motion/SpotlightCard";
+import { MagneticButton } from "@/components/motion/MagneticButton";
+import { AnimatedList, AnimatedListItem } from "@/components/motion/AnimatedList";
+import { Dialog } from "@/components/material/Dialog";
+import { Drawer } from "@/components/material/Drawer";
+import { Switch } from "@/components/material/Switch";
+import { useToast } from "@/components/material/ToastProvider";
+import { WalkInForm } from "@/components/painel/WalkInForm";
+import { QueueSettingsForm } from "@/components/painel/QueueSettingsForm";
 import type { QueueStatus, TicketStatus } from "@/lib/validators";
 
 export interface DashboardDTO {
@@ -48,43 +59,78 @@ export interface DashboardDTO {
     calledAt: string | null;
     startedAt: string | null;
   }[];
+  recentEvents?: {
+    id: number;
+    type: string;
+    note: string | null;
+    code: string;
+    guestName: string;
+    actorName: string;
+    createdAt: string;
+  }[];
 }
+
+const EVENT_LABELS: Record<string, string> = {
+  JOINED: "Entrou na fila",
+  CALLED: "Chamado para atendimento",
+  STARTED: "Atendimento iniciado",
+  FINISHED: "Atendimento encerrado",
+  NO_SHOW: "Ausência registrada",
+  CANCELLED: "Saiu da fila",
+  ON_THE_WAY: "Sinalizou a caminho",
+  ADDED_WALK_IN: "Adicionado presencialmente",
+};
 
 export function StaffDashboardClient({
   initialData,
 }: {
   initialData: DashboardDTO;
 }) {
+  const { toast } = useToast();
   const [data, setData] = useState<DashboardDTO>(initialData);
   const [fetchError, setFetchError] = useState(false);
-  const [confirmCallTicketId, setConfirmCallTicketId] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState<"waiting" | "active" | "events">(
+    "waiting"
+  );
+  const [confirmCallTicketId, setConfirmCallTicketId] = useState<number | null>(
+    null
+  );
   const [confirmNoShowId, setConfirmNoShowId] = useState<number | null>(null);
-  const [bannerMessage, setBannerMessage] = useState<string | null>(null);
+  const [walkInDrawerOpen, setWalkInDrawerOpen] = useState(false);
+  const [settingsDrawerOpen, setSettingsDrawerOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const slug = data.establishment.slug;
 
-  const refresh = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/painel/${slug}`, { cache: "no-store" });
-      if (!res.ok) throw new Error("poll failed");
-      const json = (await res.json()) as DashboardDTO;
-      setData(json);
-      setFetchError(false);
-    } catch {
-      setFetchError(true);
-    }
-  }, [slug]);
+  const refresh = useCallback(
+    async (manual = false) => {
+      if (manual) setRefreshing(true);
+      try {
+        const res = await fetch(`/api/painel/${slug}`, { cache: "no-store" });
+        if (!res.ok) throw new Error("poll failed");
+        const json = (await res.json()) as DashboardDTO;
+        setData(json);
+        setFetchError(false);
+      } catch {
+        setFetchError(true);
+      } finally {
+        if (manual) setRefreshing(false);
+      }
+    },
+    [slug]
+  );
 
   useEffect(() => {
-    const id = setInterval(refresh, 4000);
-    return () => clearInterval(id);
+    const id = window.setInterval(() => refresh(false), 4000);
+    return () => window.clearInterval(id);
   }, [refresh]);
 
   async function runTicketAction(
     ticketId: number,
     action: "call" | "start" | "finish" | "no-show",
-    successMsg: string
+    successTitle: string,
+    successDesc: string
   ) {
     setBusy(true);
     try {
@@ -92,10 +138,49 @@ export function StaffDashboardClient({
         method: "POST",
       });
       if (res.ok) {
-        setBannerMessage(successMsg);
+        toast({
+          title: successTitle,
+          description: successDesc,
+          variant: "success",
+        });
         setConfirmCallTicketId(null);
         setConfirmNoShowId(null);
-        await refresh();
+        await refresh(false);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast({
+          title: "Não foi possível concluir a ação",
+          description: err.error ?? "Tente novamente.",
+          variant: "warning",
+        });
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleToggleQueueStatus(openQueue: boolean) {
+    const nextStatus: QueueStatus = openQueue ? "OPEN" : "PAUSED";
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/painel/${slug}/settings`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          avgMinutesPerPerson: data.queue.avgMinutesPerPerson,
+          maxSize: data.queue.maxSize,
+          status: nextStatus,
+        }),
+      });
+      if (res.ok) {
+        toast({
+          title: openQueue ? "Fila aberta!" : "Novas entradas pausadas",
+          description: openQueue
+            ? "Novos clientes já podem entrar pelo site."
+            : "Quem já está aguardando continua na fila normalmente.",
+          variant: "info",
+        });
+        await refresh(false);
       }
     } finally {
       setBusy(false);
@@ -112,6 +197,8 @@ export function StaffDashboardClient({
   const confirmingNoShowTicket = data.activeTickets.find(
     (t) => t.id === confirmNoShowId
   );
+
+  const recentEvents = data.recentEvents ?? [];
 
   return (
     <div className="flex flex-col gap-[26px]">
@@ -130,121 +217,45 @@ export function StaffDashboardClient({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-[14px]">
-          <span className="inline-flex items-center gap-2 text-[14px] font-semibold text-[#071B2B]">
+        <div className="flex flex-wrap items-center gap-[12px]">
+          <span className="inline-flex items-center gap-2 text-[14px] font-semibold text-[#071B2B] bg-[#FFFFFF] px-3.5 py-2 rounded-[14px] border border-[rgba(7,27,43,0.10)]">
             <LiveDot />
             {isPaused ? "Fila pausada" : "Fila aberta"}
           </span>
-          <Link
-            href="/painel/adicionar"
-            className="inline-flex items-center justify-center h-[52px] px-5 rounded-[16px] bg-[#EEEEEE] border border-[#167D8D] text-[15px] font-semibold text-[#071B2B] hover:bg-[#B9E4E8] transition-colors"
+
+          <button
+            type="button"
+            onClick={() => refresh(true)}
+            title="Atualizar fila"
+            className="size-[48px] rounded-[14px] bg-[#FFFFFF] border border-[rgba(7,27,43,0.14)] text-[#167D8D] inline-flex items-center justify-center hover:bg-[#E5F4F6]"
           >
-            ＋ Adicionar pessoa
-          </Link>
+            <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
+          </button>
+
+          <MagneticButton
+            variant="secondary"
+            onClick={() => setWalkInDrawerOpen(true)}
+            className="h-[48px] px-5"
+          >
+            <Plus className="size-4" />
+            Adicionar pessoa
+          </MagneticButton>
         </div>
       </section>
 
-      {bannerMessage && (
-        <div className="rounded-[18px] bg-[#B9E4E8] border border-[#167D8D] px-5 py-4 flex items-center justify-between gap-4">
-          <p className="text-[15px] font-semibold text-[#071B2B]">
-            {bannerMessage}
-          </p>
-          <button
-            type="button"
-            onClick={() => setBannerMessage(null)}
-            className="text-[13px] font-bold text-[#071B2B] underline"
-          >
-            Fechar
-          </button>
-        </div>
-      )}
-
-      {/* Confirmações inline (Chamar / Ausência) */}
-      {confirmingCallTicket && (
-        <Card tone="active" className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <Badge variant="dark">CHAMAR A PRÓXIMA PESSOA?</Badge>
-            <h2 className="text-[22px] font-bold text-[#071B2B] mt-2">
-              {confirmingCallTicket.guestName} ({confirmingCallTicket.code})
-            </h2>
-            <p className="text-[14px] text-[rgba(7,27,43,0.76)]">
-              {confirmingCallTicket.serviceName} · Na fila há{" "}
-              {confirmingCallTicket.waitedMinutes} min
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                runTicketAction(
-                  confirmingCallTicket.id,
-                  "call",
-                  `${confirmingCallTicket.guestName} foi chamada e recebeu o aviso da fila (Código ${confirmingCallTicket.code}).`
-                )
-              }
-              className="h-[48px] px-6 rounded-[14px] bg-[#071B2B] text-[#EEEEEE] text-[14px] font-semibold"
-            >
-              Confirmar chamada →
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmCallTicketId(null)}
-              className="h-[48px] px-5 rounded-[14px] bg-[#EEEEEE] border border-[#167D8D] text-[#071B2B] text-[14px] font-semibold"
-            >
-              Cancelar
-            </button>
-          </div>
-        </Card>
-      )}
-
-      {confirmingNoShowTicket && (
-        <Card tone="active" className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <Badge variant="dark">CONFIRMAR AUSÊNCIA?</Badge>
-            <h2 className="text-[22px] font-bold text-[#071B2B] mt-2">
-              {confirmingNoShowTicket.guestName} ({confirmingNoShowTicket.code})
-            </h2>
-            <p className="text-[14px] text-[rgba(7,27,43,0.76)]">
-              A pessoa será retirada da chamada atual para você seguir com a fila.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                runTicketAction(
-                  confirmingNoShowTicket.id,
-                  "no-show",
-                  `Ausência registrada para ${confirmingNoShowTicket.guestName}.`
-                )
-              }
-              className="h-[48px] px-6 rounded-[14px] bg-[#071B2B] text-[#EEEEEE] text-[14px] font-semibold"
-            >
-              Confirmar ausência
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmNoShowId(null)}
-              className="h-[48px] px-5 rounded-[14px] bg-[#EEEEEE] border border-[#167D8D] text-[#071B2B] text-[14px] font-semibold"
-            >
-              Voltar ao atendimento
-            </button>
-          </div>
-        </Card>
-      )}
-
       {/* Atendimento em andamento / chamado */}
       {activeCall && (
-        <Card tone="panel" className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <SpotlightCard
+          tone="panel"
+          className="flex flex-col md:flex-row md:items-center justify-between gap-4"
+        >
           <div>
             <Badge variant="dark">
               {activeCall.status === "IN_SERVICE"
                 ? "ATENDIMENTO INICIADO"
                 : "ATENDIMENTO EM ANDAMENTO (CHAMADO)"}
             </Badge>
-            <h2 className="text-[24px] font-bold text-[#071B2B] mt-2">
+            <h2 className="text-[24px] font-bold text-[#071B2B] mt-2 tabular-nums">
               {activeCall.guestName} · {activeCall.code}
             </h2>
             <p className="text-[14px] text-[rgba(7,27,43,0.76)]">
@@ -255,81 +266,86 @@ export function StaffDashboardClient({
           <div className="flex flex-wrap gap-3">
             {activeCall.status === "CALLED" && (
               <>
-                <button
-                  type="button"
+                <MagneticButton
                   disabled={busy}
                   onClick={() =>
                     runTicketAction(
                       activeCall.id,
                       "start",
-                      `Atendimento de ${activeCall.guestName} iniciado.`
+                      "Atendimento iniciado",
+                      `${activeCall.guestName} entrou em atendimento.`
                     )
                   }
-                  className="h-[48px] px-5 rounded-[14px] bg-[#071B2B] text-[#EEEEEE] text-[14px] font-semibold"
+                  className="h-[46px] px-5 text-[14px]"
                 >
                   Iniciar atendimento →
-                </button>
-                <button
-                  type="button"
+                </MagneticButton>
+                <MagneticButton
+                  variant="secondary"
                   onClick={() => setConfirmNoShowId(activeCall.id)}
-                  className="h-[48px] px-5 rounded-[14px] bg-[#EEEEEE] border border-[#167D8D] text-[#071B2B] text-[14px] font-semibold"
+                  className="h-[46px] px-5 text-[14px]"
                 >
                   Marcar ausência
-                </button>
+                </MagneticButton>
               </>
             )}
 
-            <button
-              type="button"
+            <MagneticButton
               disabled={busy}
+              variant="ice"
               onClick={() =>
                 runTicketAction(
                   activeCall.id,
                   "finish",
-                  `Atendimento encerrado. A fila foi atualizada e está pronta para a próxima chamada.`
+                  "Atendimento encerrado",
+                  "A fila foi atualizada e está pronta para a próxima chamada."
                 )
               }
-              className="h-[48px] px-5 rounded-[14px] bg-[#167D8D] text-[#EEEEEE] text-[14px] font-semibold"
+              className="h-[46px] px-5 text-[14px]"
             >
               Encerrar atendimento ✓
-            </button>
+            </MagneticButton>
           </div>
-        </Card>
+        </SpotlightCard>
       )}
 
       {/* Métricas do negócio */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <Card tone="base" className="p-[20px] flex flex-col gap-3">
+        <SpotlightCard tone="white" className="p-[20px] flex flex-col gap-3">
           <p className="text-[12px] font-bold text-[rgba(7,27,43,0.68)]">
             NA FILA AGORA
           </p>
           <div className="flex items-center gap-3">
-            <span className="text-[36px] font-bold text-[#071B2B] leading-none">
-              {String(data.queue.waitingCount).padStart(2, "0")}
-            </span>
+            <CountUp
+              value={data.queue.waitingCount}
+              padStart={2}
+              className="text-[36px] font-bold text-[#071B2B] leading-none"
+            />
             <Badge>
               {data.queue.waitingCount === 1 ? "pessoa" : "pessoas"}
             </Badge>
           </div>
           <QueueAvatarRow count={data.queue.waitingCount} maxShow={4} />
-        </Card>
+        </SpotlightCard>
 
-        <Card tone="base" className="p-[20px] flex flex-col gap-3">
+        <SpotlightCard tone="white" className="p-[20px] flex flex-col gap-3">
           <p className="text-[12px] font-bold text-[rgba(7,27,43,0.68)]">
             ESPERA MÉDIA
           </p>
           <div className="flex items-center gap-3">
-            <span className="text-[30px] font-bold text-[#167D8D] leading-none">
-              {data.queue.effectiveAvgMinutes} min
-            </span>
+            <CountUp
+              value={data.queue.effectiveAvgMinutes}
+              suffix=" min"
+              className="text-[30px] font-bold text-[#167D8D] leading-none"
+            />
             <Badge>{data.queue.trend}</Badge>
           </div>
           <p className="text-[13px] text-[rgba(7,27,43,0.68)]">
             Nos últimos 30 minutos
           </p>
-        </Card>
+        </SpotlightCard>
 
-        <Card tone="panel" className="p-[20px] flex flex-col gap-2">
+        <SpotlightCard tone="panel" className="p-[20px] flex flex-col gap-2">
           <p className="text-[12px] font-bold text-[rgba(7,27,43,0.68)]">
             PRÓXIMA AÇÃO
           </p>
@@ -341,97 +357,243 @@ export function StaffDashboardClient({
               ? `${nextPerson.guestName.split(" ")[0]} é a próxima. Chame pela lista abaixo.`
               : "Assim que alguém entrar na fila, aparecerá abaixo."}
           </p>
-        </Card>
+        </SpotlightCard>
       </section>
 
-      {/* Lista de espera + Painel lateral */}
+      {/* Abas deslizantes + Lista + Painel lateral */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-[22px] items-start">
-        <div className="lg:col-span-8 flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <h2 className="text-[22px] font-bold text-[#071B2B]">
-                Pessoas aguardando
-              </h2>
-              <p className="text-[14px] text-[rgba(7,27,43,0.68)]">
-                Toque em “Chamar” quando estiver pronto.
-              </p>
+        <div className="lg:col-span-8 flex flex-col gap-4">
+          {/* Tabs estilo Vercel / 21st.dev */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-1 p-1 rounded-[16px] bg-[#FFFFFF] border border-[rgba(7,27,43,0.10)] shadow-sm">
+              {[
+                {
+                  id: "waiting" as const,
+                  label: `Aguardando (${data.waitingList.length})`,
+                  icon: Users,
+                },
+                {
+                  id: "active" as const,
+                  label: `Em atendimento (${data.activeTickets.length})`,
+                  icon: LiveDot,
+                },
+                {
+                  id: "events" as const,
+                  label: "Atividade recente",
+                  icon: History,
+                },
+              ].map((tab) => {
+                const selected = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`relative h-[36px] px-3.5 rounded-[12px] text-[13px] font-semibold inline-flex items-center gap-2 transition-colors ${
+                      selected
+                        ? "text-[#EEEEEE]"
+                        : "text-[rgba(7,27,43,0.72)] hover:text-[#071B2B]"
+                    }`}
+                  >
+                    {selected && (
+                      <motion.span
+                        layoutId="staff-tab"
+                        transition={{
+                          type: "spring",
+                          stiffness: 400,
+                          damping: 32,
+                        }}
+                        className="absolute inset-0 rounded-[12px] bg-[#071B2B] -z-10"
+                      />
+                    )}
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
-            <Badge>
-              {data.queue.waitingCount}{" "}
-              {data.queue.waitingCount === 1 ? "pessoa" : "pessoas"}
-            </Badge>
           </div>
 
-          {data.waitingList.length === 0 ? (
-            <Card tone="base" className="flex flex-col gap-3">
-              <h3 className="text-[22px] font-bold text-[#071B2B]">
-                Ninguém aguardando
-              </h3>
-              <p className="text-[14px] text-[rgba(7,27,43,0.68)]">
-                Assim que alguém entrar na fila, a pessoa aparecerá no painel.
-              </p>
-              <div className="flex gap-3 pt-1">
-                <Link
-                  href="/painel/adicionar"
-                  className="inline-flex items-center justify-center h-[44px] px-5 rounded-[14px] bg-[#071B2B] text-[#EEEEEE] text-[14px] font-semibold"
-                >
-                  ＋ Adicionar pessoa
-                </Link>
-              </div>
-            </Card>
-          ) : (
-            data.waitingList.map((person, index) => {
-              const isNext = index === 0;
-              return (
-                <div
-                  key={person.id}
-                  className={`rounded-[24px] p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                    isNext
-                      ? "bg-[rgba(185,228,232,0.65)] border-[rgba(22,125,141,0.65)]"
-                      : "bg-[#EEEEEE] border-[rgba(7,27,43,0.23)]"
-                  }`}
-                >
-                  <div className="flex items-center gap-4">
-                    <Badge variant={isNext ? "dark" : "ice"}>
-                      {String(person.position).padStart(2, "0")}
-                    </Badge>
+          {/* Aba: Aguardando */}
+          {activeTab === "waiting" && (
+            <>
+              {data.waitingList.length === 0 ? (
+                <SpotlightCard tone="white" className="flex flex-col gap-3">
+                  <h3 className="text-[22px] font-bold text-[#071B2B]">
+                    Ninguém aguardando
+                  </h3>
+                  <p className="text-[14px] text-[rgba(7,27,43,0.68)]">
+                    Assim que alguém entrar na fila, a pessoa aparecerá no painel.
+                  </p>
+                  <MagneticButton
+                    onClick={() => setWalkInDrawerOpen(true)}
+                    className="h-[44px] px-5 w-fit mt-1"
+                  >
+                    ＋ Adicionar pessoa
+                  </MagneticButton>
+                </SpotlightCard>
+              ) : (
+                <AnimatedList className="flex flex-col gap-3">
+                  {data.waitingList.map((person, index) => {
+                    const isNext = index === 0;
+                    return (
+                      <AnimatedListItem
+                        key={person.id}
+                        itemKey={person.id}
+                        index={index}
+                      >
+                        <div
+                          className={`rounded-[22px] p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-card transition-colors ${
+                            isNext
+                              ? "bg-[#DDF1F4] border-[#167D8D]"
+                              : "bg-[#FFFFFF] border-[rgba(7,27,43,0.10)]"
+                          }`}
+                        >
+                          <div className="flex items-center gap-4">
+                            <Badge variant={isNext ? "dark" : "ice"}>
+                              <span className="tabular-nums">
+                                {String(person.position).padStart(2, "0")}
+                              </span>
+                            </Badge>
+                            <div>
+                              <p className="text-[16px] font-semibold text-[#071B2B]">
+                                {person.guestName}
+                              </p>
+                              <p className="text-[13px] text-[rgba(7,27,43,0.68)]">
+                                {person.serviceName} · {person.code}
+                                {person.onTheWay ? " · A caminho" : ""}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-3 sm:gap-4 justify-between sm:justify-end">
+                            <span className="text-[13px] text-[rgba(7,27,43,0.68)] tabular-nums">
+                              Chegou há {person.waitedMinutes} min
+                            </span>
+                            <Badge>{isNext ? "PRÓXIMA" : "AGUARDANDO"}</Badge>
+                            <MagneticButton
+                              variant={isNext ? "primary" : "secondary"}
+                              onClick={() => setConfirmCallTicketId(person.id)}
+                              className="h-[44px] px-5 text-[14px]"
+                            >
+                              Chamar →
+                            </MagneticButton>
+                          </div>
+                        </div>
+                      </AnimatedListItem>
+                    );
+                  })}
+                </AnimatedList>
+              )}
+            </>
+          )}
+
+          {/* Aba: Em atendimento */}
+          {activeTab === "active" && (
+            <div className="flex flex-col gap-3">
+              {data.activeTickets.length === 0 ? (
+                <SpotlightCard tone="white">
+                  <p className="text-[15px] text-[rgba(7,27,43,0.68)]">
+                    Nenhuma chamada ativa no momento. Chame a próxima pessoa na aba Aguardando.
+                  </p>
+                </SpotlightCard>
+              ) : (
+                data.activeTickets.map((t) => (
+                  <SpotlightCard
+                    key={t.id}
+                    tone="panel"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5"
+                  >
                     <div>
-                      <p className="text-[16px] font-semibold text-[#071B2B]">
-                        {person.guestName}
+                      <Badge variant="dark">{t.code}</Badge>
+                      <p className="text-[18px] font-bold text-[#071B2B] mt-2">
+                        {t.guestName}
                       </p>
                       <p className="text-[13px] text-[rgba(7,27,43,0.68)]">
-                        {person.serviceName} · {person.code}
-                        {person.onTheWay ? " · A caminho" : ""}
+                        {t.serviceName} ·{" "}
+                        {t.status === "IN_SERVICE"
+                          ? "Em atendimento"
+                          : "Chamado para recepção"}
                       </p>
                     </div>
-                  </div>
+                    <div className="flex flex-wrap gap-2">
+                      {t.status === "CALLED" && (
+                        <MagneticButton
+                          onClick={() =>
+                            runTicketAction(
+                              t.id,
+                              "start",
+                              "Atendimento iniciado",
+                              `${t.guestName} iniciou atendimento.`
+                            )
+                          }
+                          className="h-[42px] px-4 text-[13px]"
+                        >
+                          Iniciar
+                        </MagneticButton>
+                      )}
+                      <MagneticButton
+                        variant="ice"
+                        onClick={() =>
+                          runTicketAction(
+                            t.id,
+                            "finish",
+                            "Atendimento encerrado",
+                            `${t.guestName} concluído.`
+                          )
+                        }
+                        className="h-[42px] px-4 text-[13px]"
+                      >
+                        Concluir ✓
+                      </MagneticButton>
+                    </div>
+                  </SpotlightCard>
+                ))
+              )}
+            </div>
+          )}
 
-                  <div className="flex flex-wrap items-center gap-3 sm:gap-5 justify-between sm:justify-end">
-                    <span className="text-[13px] text-[rgba(7,27,43,0.68)]">
-                      Chegou há {person.waitedMinutes} min
+          {/* Aba: Atividade recente (queue_events) */}
+          {activeTab === "events" && (
+            <div className="flex flex-col gap-2.5">
+              {recentEvents.length === 0 ? (
+                <SpotlightCard tone="white">
+                  <p className="text-[15px] text-[rgba(7,27,43,0.68)]">
+                    Nenhum evento registrado ainda.
+                  </p>
+                </SpotlightCard>
+              ) : (
+                recentEvents.map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="rounded-[18px] bg-[#FFFFFF] border border-[rgba(7,27,43,0.10)] px-4 py-3 flex items-center justify-between gap-4"
+                  >
+                    <div>
+                      <p className="text-[14px] font-bold text-[#071B2B]">
+                        {ev.code} · {ev.guestName} —{" "}
+                        <span className="text-[#167D8D]">
+                          {EVENT_LABELS[ev.type] ?? ev.type}
+                        </span>
+                      </p>
+                      <p className="text-[12px] text-[rgba(7,27,43,0.65)]">
+                        {ev.note ?? "Registro automático"} · Por {ev.actorName}
+                      </p>
+                    </div>
+                    <span className="text-[12px] text-[rgba(7,27,43,0.55)] tabular-nums shrink-0">
+                      {new Date(ev.createdAt).toLocaleTimeString("pt-BR", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
                     </span>
-                    <Badge>{isNext ? "PRÓXIMA" : "AGUARDANDO"}</Badge>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmCallTicketId(person.id)}
-                      className={`h-[46px] px-5 rounded-[14px] text-[14px] font-semibold ${
-                        isNext
-                          ? "bg-[#071B2B] text-[#EEEEEE]"
-                          : "bg-[#EEEEEE] border border-[#167D8D] text-[#071B2B] hover:bg-[#B9E4E8]"
-                      }`}
-                    >
-                      Chamar →
-                    </button>
                   </div>
-                </div>
-              );
-            })
+                ))
+              )}
+            </div>
           )}
         </div>
 
         {/* Painel lateral SEU ESPAÇO */}
         <aside className="lg:col-span-4">
-          <Card tone="base" className="flex flex-col gap-4">
+          <SpotlightCard tone="white" className="flex flex-col gap-4">
             <Badge className="w-fit">SEU ESPAÇO</Badge>
             <h3 className="text-[24px] font-bold text-[#071B2B] leading-tight">
               Fila mais clara para todo mundo.
@@ -440,41 +602,180 @@ export function StaffDashboardClient({
               As pessoas acompanham a fila e sua equipe chama a próxima.
             </p>
 
-            <div className="pt-2 border-t border-[rgba(7,27,43,0.12)] flex flex-col gap-3 text-[14px]">
+            <div className="pt-3 border-t border-[rgba(7,27,43,0.10)] flex flex-col gap-4 text-[14px]">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-[#071B2B]">
-                  ● Tempo médio por pessoa
-                </span>
-                <Link
-                  href="/painel/configurar"
+                <div>
+                  <p className="font-semibold text-[#071B2B]">
+                    ● Tempo médio por pessoa
+                  </p>
+                  <p className="text-[16px] font-bold text-[#167D8D] mt-0.5 tabular-nums">
+                    {data.queue.avgMinutesPerPerson} minutos
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSettingsDrawerOpen(true)}
                   className="font-semibold text-[#167D8D] hover:underline"
                 >
                   Editar →
-                </Link>
+                </button>
               </div>
-              <p className="text-[15px] font-bold text-[#071B2B]">
-                {data.queue.avgMinutesPerPerson} minutos
-              </p>
 
-              <div className="flex items-center justify-between pt-1">
-                <span className="font-semibold text-[#071B2B]">
-                  ● Aceitar novas entradas
-                </span>
-                <span className="font-semibold text-[rgba(7,27,43,0.68)]">
-                  {isPaused ? "Pausado" : "Ativo"}
-                </span>
+              <div className="flex items-center justify-between pt-2 border-t border-[rgba(7,27,43,0.08)]">
+                <div>
+                  <p className="font-semibold text-[#071B2B]">
+                    Aceitar novas entradas
+                  </p>
+                  <p className="text-[12px] text-[rgba(7,27,43,0.65)]">
+                    {isPaused ? "Fila pausada" : "Fila aberta"}
+                  </p>
+                </div>
+                <Switch
+                  checked={!isPaused}
+                  disabled={busy}
+                  onChange={handleToggleQueueStatus}
+                  label="Alternar aceitação de novas entradas"
+                />
               </div>
             </div>
 
-            <Link
-              href="/painel/configurar"
-              className="inline-flex items-center justify-center h-[48px] px-5 rounded-[16px] bg-[#EEEEEE] border border-[#167D8D] text-[15px] font-semibold text-[#071B2B] hover:bg-[#B9E4E8] transition-colors mt-1"
+            <MagneticButton
+              variant="secondary"
+              onClick={() => setSettingsDrawerOpen(true)}
+              className="h-[48px] w-full mt-1"
             >
+              <Settings2 className="size-4" />
               Configurar fila
-            </Link>
-          </Card>
+            </MagneticButton>
+          </SpotlightCard>
         </aside>
       </section>
+
+      {/* Dialog: Chamar próxima pessoa? */}
+      <Dialog
+        open={Boolean(confirmingCallTicket)}
+        onClose={() => setConfirmCallTicketId(null)}
+        badge="CHAMAR PESSOA"
+        title="Chamar a próxima pessoa?"
+        description="Confirme o nome antes de enviar o aviso de chamada."
+        footer={
+          confirmingCallTicket && (
+            <>
+              <MagneticButton
+                variant="secondary"
+                onClick={() => setConfirmCallTicketId(null)}
+                className="h-[44px] px-5"
+              >
+                Cancelar
+              </MagneticButton>
+              <MagneticButton
+                disabled={busy}
+                onClick={() =>
+                  runTicketAction(
+                    confirmingCallTicket.id,
+                    "call",
+                    `${confirmingCallTicket.guestName} chamada!`,
+                    `Aviso enviado para o código ${confirmingCallTicket.code}.`
+                  )
+                }
+                className="h-[44px] px-5"
+              >
+                Confirmar chamada →
+              </MagneticButton>
+            </>
+          )
+        }
+      >
+        {confirmingCallTicket && (
+          <div className="rounded-[16px] bg-[#E5F4F6] border border-[#167D8D]/40 p-4">
+            <p className="text-[18px] font-bold text-[#071B2B]">
+              {confirmingCallTicket.guestName} ({confirmingCallTicket.code})
+            </p>
+            <p className="text-[14px] text-[rgba(7,27,43,0.72)] mt-1">
+              {confirmingCallTicket.serviceName} · Na fila há{" "}
+              {confirmingCallTicket.waitedMinutes} min
+            </p>
+          </div>
+        )}
+      </Dialog>
+
+      {/* Dialog: Confirmar ausência? */}
+      <Dialog
+        open={Boolean(confirmingNoShowTicket)}
+        onClose={() => setConfirmNoShowId(null)}
+        badge="AUSÊNCIA"
+        title="Confirmar ausência?"
+        description="A pessoa será retirada da chamada atual para você poder seguir com a fila."
+        footer={
+          confirmingNoShowTicket && (
+            <>
+              <MagneticButton
+                variant="secondary"
+                onClick={() => setConfirmNoShowId(null)}
+                className="h-[44px] px-5"
+              >
+                Voltar ao atendimento
+              </MagneticButton>
+              <MagneticButton
+                disabled={busy}
+                onClick={() =>
+                  runTicketAction(
+                    confirmingNoShowTicket.id,
+                    "no-show",
+                    "Ausência registrada",
+                    `${confirmingNoShowTicket.guestName} removida da chamada atual.`
+                  )
+                }
+                className="h-[44px] px-5"
+              >
+                Confirmar ausência
+              </MagneticButton>
+            </>
+          )
+        }
+      >
+        {confirmingNoShowTicket && (
+          <div className="rounded-[16px] bg-[#F2F4F5] border border-[rgba(7,27,43,0.12)] p-4">
+            <p className="text-[17px] font-bold text-[#071B2B]">
+              {confirmingNoShowTicket.guestName} ({confirmingNoShowTicket.code})
+            </p>
+            <p className="text-[13px] text-[rgba(7,27,43,0.68)] mt-1">
+              {confirmingNoShowTicket.serviceName}
+            </p>
+          </div>
+        )}
+      </Dialog>
+
+      {/* Drawer: Adicionar pessoa presencial */}
+      <Drawer
+        open={walkInDrawerOpen}
+        onClose={() => {
+          setWalkInDrawerOpen(false);
+          refresh(false);
+        }}
+        title="Adicionar pessoa à fila"
+        subtitle="Entrada presencial para quem chegou sem usar o celular."
+      >
+        <WalkInForm slug={slug} services={data.services} />
+      </Drawer>
+
+      {/* Drawer: Configurar fila */}
+      <Drawer
+        open={settingsDrawerOpen}
+        onClose={() => {
+          setSettingsDrawerOpen(false);
+          refresh(false);
+        }}
+        title="Configurar fila"
+        subtitle="Ajuste tempo médio, limite e disponibilidade."
+      >
+        <QueueSettingsForm
+          slug={slug}
+          initialAvgMinutes={data.queue.avgMinutesPerPerson}
+          initialMaxSize={data.queue.maxSize}
+          initialStatus={data.queue.status}
+        />
+      </Drawer>
     </div>
   );
 }

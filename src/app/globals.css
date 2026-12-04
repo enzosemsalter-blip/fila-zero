@@ -3,10 +3,15 @@
 @tailwind utilities;
 
 :root {
-  --fz-canvas: #eeeeee;
+  --fz-canvas: #f2f4f5;
+  --fz-surface: #ffffff;
   --fz-ink: #071b2b;
   --fz-teal: #167d8d;
   --fz-ice: #b9e4e8;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
@@ -14,4 +19,48 @@ body {
   color: var(--fz-ink);
   font-family: var(--font-inter), Inter, system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background-color: #b9e4e8;
+  color: #071b2b;
+}
+
+@keyframes fz-ripple {
+  0% {
+    transform: scale(0);
+    opacity: 0.35;
+  }
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+@keyframes fz-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.fz-ripple {
+  animation: fz-ripple 550ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.fz-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(7, 27, 43, 0.06) 25%,
+    rgba(185, 228, 232, 0.35) 50%,
+    rgba(7, 27, 43, 0.06) 75%
+  );
+  background-size: 200% 100%;
+  animation: fz-shimmer 1.6s linear infinite;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }

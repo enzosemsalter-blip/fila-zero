@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  calculateAverageRating,
   calculateEffectiveAvgMinutes,
   calculatePeopleAhead,
   canJoinQueue,
@@ -91,5 +92,23 @@ describe("Regras de negócio da fila (Fila Zero)", () => {
     expect(isShareLinkActive({ revokedAt: null, ticketStatus: "CALLED" })).toBe(true);
     expect(isShareLinkActive({ revokedAt: null, ticketStatus: "DONE" })).toBe(false);
     expect(isShareLinkActive({ revokedAt: new Date(), ticketStatus: "WAITING" })).toBe(false);
+  });
+
+  it("recalcula a média de estrelas ao adicionar nova avaliação", () => {
+    const next = calculateAverageRating({
+      currentRating: 4.8,
+      currentCount: 4,
+      newStars: 5,
+    });
+    expect(next.reviewCount).toBe(5);
+    expect(next.rating).toBe(4.8);
+
+    const fresh = calculateAverageRating({
+      currentRating: 0,
+      currentCount: 0,
+      newStars: 4,
+    });
+    expect(fresh.reviewCount).toBe(1);
+    expect(fresh.rating).toBe(4);
   });
 });

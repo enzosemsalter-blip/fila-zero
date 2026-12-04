@@ -2,9 +2,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/ui/Footer";
-import { Badge, Card, LiveDot, QueueAvatarRow } from "@/components/ui/Primitives";
+import { Badge, LiveDot, QueueAvatarRow } from "@/components/ui/Primitives";
+import { SpotlightCard } from "@/components/motion/SpotlightCard";
+import { CountUp } from "@/components/motion/CountUp";
+import { MagneticButton } from "@/components/motion/MagneticButton";
+import { ReviewsSection } from "@/components/product/ReviewsSection";
 import { getSessionUser } from "@/lib/auth/session";
-import { getEstablishmentBySlug } from "@/lib/queue/service";
+import {
+  getEstablishmentBySlug,
+  listEstablishmentReviews,
+} from "@/lib/queue/service";
 
 export const dynamic = "force-dynamic";
 
@@ -14,9 +21,10 @@ export default async function EstabelecimentoDetalhesPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [user, place] = await Promise.all([
+  const [user, place, reviewsData] = await Promise.all([
     getSessionUser(),
     getEstablishmentBySlug(slug),
+    listEstablishmentReviews(slug),
   ]);
 
   if (!place) {
@@ -29,7 +37,7 @@ export default async function EstabelecimentoDetalhesPage({
     <>
       <Navbar user={user} activePath="/buscar" />
 
-      <main className="w-full max-w-[1200px] mx-auto px-4 md:px-0 py-7 flex flex-col gap-[26px]">
+      <main className="w-full max-w-[1200px] mx-auto px-4 md:px-0 py-7 flex flex-col gap-[28px]">
         <Link
           href="/buscar?cidade=Todas"
           className="text-[15px] font-semibold text-[#071B2B] hover:underline w-fit"
@@ -43,7 +51,7 @@ export default async function EstabelecimentoDetalhesPage({
             <Badge className="w-fit">
               {available ? "● ABERTO AGORA" : "● FILA PAUSADA"}
             </Badge>
-            <h1 className="text-[32px] md:text-[38px] font-bold text-[#071B2B] leading-[1.15]">
+            <h1 className="text-[32px] md:text-[40px] font-bold text-[#071B2B] leading-[1.12]">
               {place.name}
             </h1>
             <p className="text-[18px] text-[rgba(7,27,43,0.68)]">
@@ -60,7 +68,7 @@ export default async function EstabelecimentoDetalhesPage({
           </div>
 
           <div className="lg:col-span-5">
-            <Card tone="panel" className="flex flex-col gap-4">
+            <SpotlightCard tone="panel" className="flex flex-col gap-4">
               <div className="flex items-center gap-2">
                 <LiveDot />
                 <span className="text-[12px] font-bold text-[#071B2B]">
@@ -70,9 +78,10 @@ export default async function EstabelecimentoDetalhesPage({
 
               <div className="flex items-center justify-between">
                 <div className="flex flex-col items-center">
-                  <span className="text-[42px] font-bold text-[#071B2B] leading-none">
-                    {place.queue.waitingCount}
-                  </span>
+                  <CountUp
+                    value={place.queue.waitingCount}
+                    className="text-[42px] font-bold text-[#071B2B] leading-none"
+                  />
                   <span className="text-[14px] text-[rgba(7,27,43,0.68)] mt-1">
                     {place.queue.waitingCount === 1
                       ? "pessoa na fila"
@@ -81,9 +90,11 @@ export default async function EstabelecimentoDetalhesPage({
                 </div>
 
                 <div className="flex flex-col items-center">
-                  <span className="text-[42px] font-bold text-[#167D8D] leading-none">
-                    ~{place.queue.estimatedWait}
-                  </span>
+                  <CountUp
+                    value={place.queue.estimatedWait}
+                    prefix="~"
+                    className="text-[42px] font-bold text-[#167D8D] leading-none"
+                  />
                   <span className="text-[14px] text-[rgba(7,27,43,0.68)] mt-1">
                     minutos
                   </span>
@@ -95,7 +106,7 @@ export default async function EstabelecimentoDetalhesPage({
               <p className="text-[13px] text-[rgba(7,27,43,0.68)]">
                 Estimativa baseada no ritmo atual (~{place.queue.effectiveAvgMinutes} min por atendimento).
               </p>
-            </Card>
+            </SpotlightCard>
           </div>
         </section>
 
@@ -112,7 +123,11 @@ export default async function EstabelecimentoDetalhesPage({
             </div>
 
             {place.services.map((service, index) => (
-              <Card key={service.id} tone="base" className="p-[20px] flex flex-col gap-4">
+              <SpotlightCard
+                key={service.id}
+                tone="white"
+                className="p-[22px] flex flex-col gap-4"
+              >
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <h3 className="text-[18px] font-semibold text-[#071B2B]">
@@ -122,7 +137,7 @@ export default async function EstabelecimentoDetalhesPage({
                       {service.description}
                     </p>
                   </div>
-                  <span className="text-[16px] font-semibold text-[#071B2B] whitespace-nowrap">
+                  <span className="text-[16px] font-semibold text-[#071B2B] whitespace-nowrap tabular-nums">
                     ~{service.avgMinutes} min
                   </span>
                 </div>
@@ -134,23 +149,20 @@ export default async function EstabelecimentoDetalhesPage({
                       : "Fila temporariamente indisponível"}
                   </span>
 
-                  <Link
+                  <MagneticButton
                     href={`/lugar/${place.slug}/entrar/${service.id}`}
-                    className={`inline-flex items-center justify-center h-[52px] px-6 rounded-[16px] text-[15px] font-semibold transition-opacity ${
-                      index === 0 && available
-                        ? "bg-[#071B2B] text-[#EEEEEE] hover:opacity-95"
-                        : "bg-[#EEEEEE] border border-[#167D8D] text-[#071B2B] hover:bg-[#B9E4E8]"
-                    }`}
+                    variant={index === 0 && available ? "primary" : "secondary"}
+                    className="h-[50px] px-6"
                   >
                     Entrar na fila →
-                  </Link>
+                  </MagneticButton>
                 </div>
-              </Card>
+              </SpotlightCard>
             ))}
           </div>
 
           <div className="lg:col-span-5">
-            <Card tone="base" className="flex flex-col gap-3">
+            <SpotlightCard tone="white" className="flex flex-col gap-3">
               <Badge className="w-fit">LEMBRETE</Badge>
               <h3 className="text-[22px] font-bold text-[#071B2B]">
                 Chegue quando estiver perto.
@@ -158,9 +170,18 @@ export default async function EstabelecimentoDetalhesPage({
               <p className="text-[15px] text-[rgba(7,27,43,0.68)]">
                 Acompanhe a fila e venha quando faltar pouca gente. Você pode sair da fila pelo site quando quiser.
               </p>
-            </Card>
+            </SpotlightCard>
           </div>
         </section>
+
+        {/* Avaliações reais no SQLite */}
+        <ReviewsSection
+          slug={place.slug}
+          initialRating={reviewsData?.rating ?? place.rating}
+          initialCount={reviewsData?.reviewCount ?? place.reviewCount}
+          initialReviews={reviewsData?.reviews ?? []}
+          isLoggedIn={Boolean(user)}
+        />
       </main>
 
       <Footer />

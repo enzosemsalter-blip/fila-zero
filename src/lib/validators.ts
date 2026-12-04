@@ -82,3 +82,16 @@ export const queueConfigSchema = z.object({
     .max(500, "Máximo de 500 vagas."),
   status: z.enum(QueueStatusValues),
 });
+
+export const reviewSchema = z.object({
+  stars: z.coerce
+    .number()
+    .int()
+    .min(1, "Escolha entre 1 e 5 estrelas.")
+    .max(5, "Escolha entre 1 e 5 estrelas."),
+  comment: z
+    .string()
+    .trim()
+    .max(400, "Comentário muito longo (máximo de 400 caracteres).")
+    .optional(),
+});

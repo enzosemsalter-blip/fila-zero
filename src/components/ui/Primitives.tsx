@@ -2,13 +2,13 @@ import React from "react";
 
 export function LiveDot({ className = "" }: { className?: string }) {
   return (
-    <img
-      src="/assets/ellipse-live.svg"
-      alt=""
-      width={8}
-      height={8}
-      className={`inline-block shrink-0 ${className}`}
-    />
+    <span className={`relative inline-flex size-2.5 shrink-0 ${className}`}>
+      <span
+        aria-hidden="true"
+        className="animate-pulse-ring absolute inline-flex h-full w-full rounded-full bg-[#167D8D]"
+      />
+      <span className="relative inline-flex rounded-full size-2.5 bg-[#167D8D]" />
+    </span>
   );
 }
 
@@ -24,7 +24,7 @@ export function Badge({
   const styles = {
     ice: "bg-[#B9E4E8] text-[#071B2B]",
     dark: "bg-[#071B2B] text-[#EEEEEE]",
-    outline: "bg-[#EEEEEE] border border-[#167D8D] text-[#071B2B]",
+    outline: "bg-[#FFFFFF] border border-[#167D8D] text-[#071B2B]",
   }[variant];
 
   return (
@@ -46,12 +46,12 @@ export function Card({
   className?: string;
 }) {
   const tones = {
-    base: "bg-[#EEEEEE] border border-[rgba(7,27,43,0.23)]",
-    soft: "bg-[rgba(185,228,232,0.22)] border border-[rgba(22,125,141,0.65)]",
-    card: "bg-[rgba(185,228,232,0.34)] border border-[rgba(7,27,43,0.23)]",
-    panel: "bg-[rgba(185,228,232,0.44)] border border-[rgba(22,125,141,0.65)]",
-    active: "bg-[rgba(185,228,232,0.65)] border border-[rgba(22,125,141,0.65)]",
-    dark: "bg-[#071B2B] text-[#EEEEEE]",
+    base: "bg-[#FFFFFF] border border-[rgba(7,27,43,0.10)] shadow-card",
+    soft: "bg-[#EBF6F8] border border-[rgba(22,125,141,0.40)] shadow-card",
+    card: "bg-[#E5F4F6] border border-[rgba(22,125,141,0.32)] shadow-card",
+    panel: "bg-[#E2F3F5] border border-[rgba(22,125,141,0.45)] shadow-card",
+    active: "bg-[#D4EEF1] border border-[#167D8D] shadow-card",
+    dark: "bg-[#071B2B] text-[#EEEEEE] shadow-card",
   }[tone];
 
   return (
@@ -93,14 +93,14 @@ export function QueueAvatarRow({
             className="block"
           />
           {numbered && (
-            <span className="text-[12px] font-semibold text-[rgba(7,27,43,0.68)]">
+            <span className="text-[12px] font-semibold text-[rgba(7,27,43,0.68)] tabular-nums">
               {idx + 1}
             </span>
           )}
         </div>
       ))}
       {overflow > 0 && (
-        <span className="text-[13px] font-semibold text-[#071B2B] px-2 py-1 rounded-full bg-[#B9E4E8]">
+        <span className="text-[13px] font-semibold text-[#071B2B] px-2.5 py-1 rounded-full bg-[#B9E4E8] tabular-nums">
           +{overflow}
         </span>
       )}

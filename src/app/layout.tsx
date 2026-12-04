@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { AppProviders } from "@/components/product/AppProviders";
 import "./globals.css";
 
 const inter = Inter({
@@ -22,8 +23,8 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR" className={inter.variable}>
-      <body className="min-h-screen bg-[#EEEEEE] text-[#071B2B] flex flex-col">
-        {children}
+      <body className="min-h-screen bg-[#F2F4F5] text-[#071B2B] flex flex-col">
+        <AppProviders>{children}</AppProviders>
       </body>
     </html>
   );
