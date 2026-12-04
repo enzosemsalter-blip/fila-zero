@@ -36,7 +36,11 @@ export function SharedQueueView({
     return () => clearInterval(id);
   }, [token]);
 
-  if (data.state === "NOT_FOUND" || data.state === "REVOKED") {
+  if (
+    data.state === "NOT_FOUND" ||
+    data.state === "REVOKED" ||
+    !("details" in data)
+  ) {
     return (
       <Card tone="base" className="max-w-[680px] flex flex-col gap-4">
         <Badge className="w-fit">COMPARTILHAMENTO</Badge>
