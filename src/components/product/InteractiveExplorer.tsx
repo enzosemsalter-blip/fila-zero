@@ -8,12 +8,16 @@ import {
   Eye,
   FileText,
   LayoutGrid,
+  Loader2,
+  LocateFixed,
   MapPin,
+  Navigation,
   Scissors,
   Search,
   Star,
   Stethoscope,
   UtensilsCrossed,
+  X,
 } from "lucide-react";
 import { Badge, LiveDot, QueueAvatarRow } from "@/components/ui/Primitives";
 import { BlurText } from "@/components/motion/BlurText";
@@ -24,6 +28,14 @@ import { MagneticButton } from "@/components/motion/MagneticButton";
 import { AnimatedList, AnimatedListItem } from "@/components/motion/AnimatedList";
 import { InteractiveStepper } from "@/components/motion/InteractiveStepper";
 import { Drawer } from "@/components/material/Drawer";
+import { useToast } from "@/components/material/ToastProvider";
+import {
+  calculateDistanceKm,
+  estimateTravelMinutes,
+  formatDistanceKm,
+  getEstablishmentCoords,
+  type GeoPoint,
+} from "@/lib/geo";
 
 export interface ExplorerService {
   id: number;
@@ -61,6 +73,13 @@ export interface ExplorerCategory {
 }
 
 type SortKey = "wait" | "rating" | "distance";
+type GeoStatus = "idle" | "loading" | "active" | "denied" | "unsupported";
+
+interface EnrichedExplorerEstablishment extends ExplorerEstablishment {
+  distanceKm: number;
+  displayDistance: string;
+  travelMinutes: number | null;
+}
 
 function parseDistanceKm(label: string): number {
   const num = parseFloat(label.replace(",", ".").replace(/[^\d.]/g, ""));
@@ -81,7 +100,7 @@ export function InteractiveExplorer({
   categories,
   cities,
   initialCategory = "todas",
-  initialCity = "São Paulo, SP",
+  initialCity = "Todas",
   initialQuery = "",
 }: {
   initialPlaces: ExplorerEstablishment[];
@@ -91,15 +110,85 @@ export function InteractiveExplorer({
   initialCity?: string;
   initialQuery?: string;
 }) {
+  const { toast } = useToast();
   const [query, setQuery] = useState(initialQuery);
   const [city, setCity] = useState(initialCity);
   const [category, setCategory] = useState(initialCategory);
   const [sortBy, setSortBy] = useState<SortKey>("wait");
-  const [peekPlace, setPeekPlace] = useState<ExplorerEstablishment | null>(null);
+  const [userCoords, setUserCoords] = useState<GeoPoint | null>(null);
+  const [geoStatus, setGeoStatus] = useState<GeoStatus>("idle");
+  const [peekPlace, setPeekPlace] =
+    useState<EnrichedExplorerEstablishment | null>(null);
+
+  function requestGeolocation() {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setGeoStatus("unsupported");
+      toast({
+        title: "Geolocalização indisponível",
+        description: "Seu navegador não oferece suporte à localização automática.",
+        variant: "warning",
+      });
+      return;
+    }
+
+    setGeoStatus("loading");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserCoords({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        });
+        setGeoStatus("active");
+        setCity("Todas");
+        setSortBy("distance");
+        toast({
+          title: "Localização ativada!",
+          description: "Exibindo as filas mais próximas da sua posição atual.",
+          variant: "success",
+        });
+      },
+      () => {
+        setGeoStatus("denied");
+        toast({
+          title: "Permissão de localização não concedida",
+          description:
+            "Libere a localização no navegador ou selecione uma cidade manualmente.",
+          variant: "warning",
+        });
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  }
+
+  function clearGeolocation() {
+    setUserCoords(null);
+    setGeoStatus("idle");
+  }
+
+  const enrichedPlaces = useMemo<EnrichedExplorerEstablishment[]>(() => {
+    return initialPlaces.map((p) => {
+      const coords = userCoords ? getEstablishmentCoords(p.slug) : null;
+      if (userCoords && coords) {
+        const km = calculateDistanceKm(userCoords, coords);
+        return {
+          ...p,
+          distanceKm: km,
+          displayDistance: formatDistanceKm(km),
+          travelMinutes: estimateTravelMinutes(km),
+        };
+      }
+      return {
+        ...p,
+        distanceKm: parseDistanceKm(p.distanceLabel),
+        displayDistance: p.distanceLabel,
+        travelMinutes: null,
+      };
+    });
+  }, [initialPlaces, userCoords]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = initialPlaces.filter((p) => {
+    const list = enrichedPlaces.filter((p) => {
       if (city && city !== "Todas" && p.city !== city) return false;
       if (category && category !== "todas" && p.category.slug !== category) {
         return false;
@@ -118,11 +207,11 @@ export function InteractiveExplorer({
       if (a.queueStatus !== "OPEN" && b.queueStatus === "OPEN") return 1;
       if (sortBy === "rating") return b.rating - a.rating;
       if (sortBy === "distance") {
-        return parseDistanceKm(a.distanceLabel) - parseDistanceKm(b.distanceLabel);
+        return a.distanceKm - b.distanceKm;
       }
       return a.estimatedWait - b.estimatedWait;
     });
-  }, [initialPlaces, query, city, category, sortBy]);
+  }, [enrichedPlaces, query, city, category, sortBy]);
 
   const featured =
     filtered.find((p) => p.queueStatus === "OPEN") ?? filtered[0] ?? null;
@@ -218,7 +307,8 @@ export function InteractiveExplorer({
               </div>
             </div>
 
-            <div className="md:w-[235px] flex flex-col justify-center px-3 py-1.5 md:py-0.5 md:px-5">
+            <div className="md:w-[270px] flex flex-col justify-center px-3 py-1.5 md:py-0.5 md:px-5">
+              <input type="hidden" name="cidade" value={city} />
               <label
                 htmlFor="cidade"
                 className="text-[11px] font-bold uppercase tracking-wider text-[rgba(7,27,43,0.55)]"
@@ -229,18 +319,59 @@ export function InteractiveExplorer({
                 <MapPin className="size-4 text-[#167D8D] shrink-0" />
                 <select
                   id="cidade"
-                  name="cidade"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className="w-full bg-transparent text-[14px] font-semibold text-[#071B2B] focus:outline-none cursor-pointer"
+                  value={geoStatus === "active" && city === "Todas" ? "__geo__" : city}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === "__geo__") {
+                      requestGeolocation();
+                      return;
+                    }
+                    setCity(val);
+                  }}
+                  className="w-full min-w-0 bg-transparent text-[14px] font-semibold text-[#071B2B] focus:outline-none cursor-pointer"
                 >
                   <option value="Todas">Todas as cidades</option>
+                  <option value="__geo__">
+                    {geoStatus === "active"
+                      ? "Perto de mim (GPS ativo)"
+                      : "Perto de mim (usar GPS)"}
+                  </option>
                   {cities.map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>
                   ))}
                 </select>
+                <button
+                  type="button"
+                  onClick={
+                    geoStatus === "active" ? clearGeolocation : requestGeolocation
+                  }
+                  disabled={geoStatus === "loading"}
+                  title={
+                    geoStatus === "active"
+                      ? "Desativar localização atual"
+                      : "Usar minha localização (GPS)"
+                  }
+                  aria-label={
+                    geoStatus === "active"
+                      ? "Desativar localização atual"
+                      : "Usar minha localização atual"
+                  }
+                  className={`inline-flex items-center justify-center size-8 rounded-full border transition-all shrink-0 ${
+                    geoStatus === "active"
+                      ? "bg-[#167D8D] border-[#167D8D] text-[#FFFFFF] shadow-sm"
+                      : "bg-[#F5F7F8] border-[rgba(7,27,43,0.12)] text-[#167D8D] hover:bg-[#E5F4F6] hover:border-[#167D8D]"
+                  }`}
+                >
+                  {geoStatus === "loading" ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : geoStatus === "active" ? (
+                    <X className="size-3.5" />
+                  ) : (
+                    <LocateFixed className="size-4" />
+                  )}
+                </button>
               </div>
             </div>
 
@@ -254,6 +385,41 @@ export function InteractiveExplorer({
               </MagneticButton>
             </div>
           </form>
+
+          {/* Ação rápida de geolocalização */}
+          <div className="flex flex-wrap items-center gap-3 -mt-2">
+            {geoStatus === "active" ? (
+              <div className="inline-flex items-center gap-2.5 h-[34px] px-3.5 rounded-full bg-[#E5F4F6] border border-[#167D8D]/40 text-[12px] font-semibold text-[#071B2B] w-fit">
+                <Navigation className="size-3.5 text-[#167D8D] shrink-0" />
+                <span>Ordenado pela sua localização atual</span>
+                <button
+                  type="button"
+                  onClick={clearGeolocation}
+                  className="text-[#167D8D] hover:text-[#071B2B] underline underline-offset-2 font-bold"
+                >
+                  Limpar
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={requestGeolocation}
+                disabled={geoStatus === "loading"}
+                className="inline-flex items-center gap-2 h-[34px] px-3.5 rounded-full bg-[#F5F7F8] hover:bg-[#E5F4F6] border border-[rgba(7,27,43,0.10)] hover:border-[#167D8D]/60 text-[12px] font-semibold text-[#071B2B] transition-all w-fit disabled:opacity-60"
+              >
+                {geoStatus === "loading" ? (
+                  <Loader2 className="size-3.5 animate-spin text-[#167D8D] shrink-0" />
+                ) : (
+                  <LocateFixed className="size-3.5 text-[#167D8D] shrink-0" />
+                )}
+                <span>
+                  {geoStatus === "loading"
+                    ? "Obtendo sua localização..."
+                    : "Usar minha localização para ver a fila mais perto"}
+                </span>
+              </button>
+            )}
+          </div>
         </div>
       </section>
 
@@ -319,7 +485,16 @@ export function InteractiveExplorer({
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => setSortBy(opt.id)}
+                  onClick={() => {
+                    setSortBy(opt.id);
+                    if (
+                      opt.id === "distance" &&
+                      !userCoords &&
+                      geoStatus === "idle"
+                    ) {
+                      requestGeolocation();
+                    }
+                  }}
                   className={`relative h-[30px] px-3 rounded-full text-[12px] font-semibold transition-colors ${
                     selected
                       ? "text-[#071B2B]"
@@ -359,7 +534,9 @@ export function InteractiveExplorer({
                     {sortBy === "rating"
                       ? "MELHOR AVALIADO"
                       : sortBy === "distance"
-                      ? "MAIS PERTO"
+                      ? geoStatus === "active"
+                        ? "MAIS PERTO DE VOCÊ"
+                        : "MAIS PERTO"
                       : "MENOR ESPERA"}
                   </Badge>
                   <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#071B2B]">
@@ -381,9 +558,14 @@ export function InteractiveExplorer({
                   >
                     {featured.name}
                   </Link>
-                  <p className="text-[15px] text-[rgba(7,27,43,0.68)]">
+                  <p className="text-[15px] text-[rgba(7,27,43,0.68)] tabular-nums">
                     {featured.specialty} · {featured.neighborhood} ·{" "}
-                    {featured.distanceLabel}
+                    <span className="font-semibold text-[#071B2B]">
+                      {featured.displayDistance}
+                    </span>
+                    {featured.travelMinutes !== null
+                      ? ` · ~${featured.travelMinutes} min de trajeto`
+                      : ""}
                   </p>
                 </div>
 
@@ -505,9 +687,14 @@ export function InteractiveExplorer({
                     >
                       {place.name}
                     </Link>
-                    <p className="text-[14px] text-[rgba(7,27,43,0.68)] mt-1">
+                    <p className="text-[14px] text-[rgba(7,27,43,0.68)] mt-1 tabular-nums">
                       {place.specialty} · {place.neighborhood} ·{" "}
-                      {place.distanceLabel}
+                      <span className="font-semibold text-[#071B2B]">
+                        {place.displayDistance}
+                      </span>
+                      {place.travelMinutes !== null
+                        ? ` · ~${place.travelMinutes} min`
+                        : ""}
                     </p>
                     <p className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#071B2B] mt-2">
                       <Star className="size-3.5 fill-[#167D8D] text-[#167D8D]" />
@@ -515,33 +702,30 @@ export function InteractiveExplorer({
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-[rgba(7,27,43,0.08)]">
-                    <div className="flex items-center gap-3">
+                  <div className="flex flex-col gap-3 pt-3 border-t border-[rgba(7,27,43,0.08)]">
+                    <div className="flex items-center justify-between gap-2 min-h-[32px]">
                       <QueueAvatarRow
                         count={place.waitingCount}
                         maxShow={3}
                         numbered={false}
                         size="sm"
                       />
-                      {place.waitingCount > 0 && (
-                        <div>
-                          <p className="text-[14px] font-bold text-[#071B2B] tabular-nums leading-tight">
-                            {place.waitingCount}{" "}
-                            {place.waitingCount === 1 ? "pessoa" : "pessoas"}
-                          </p>
-                          <p className="text-[12px] text-[rgba(7,27,43,0.68)] tabular-nums">
-                            ~{place.estimatedWait} min
-                          </p>
-                        </div>
-                      )}
+                      <p className="text-[13px] font-bold text-[#071B2B] tabular-nums whitespace-nowrap">
+                        {place.waitingCount > 0
+                          ? `${place.waitingCount} na fila · `
+                          : ""}
+                        <span className="text-[#167D8D]">
+                          ~{place.estimatedWait} min
+                        </span>
+                      </p>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
                         onClick={() => setPeekPlace(place)}
                         title="Espiar fila sem sair da página"
-                        className="h-[40px] px-3 rounded-[12px] bg-[#F2F4F5] hover:bg-[#E5F4F6] text-[13px] font-semibold text-[#071B2B] inline-flex items-center gap-1.5 transition-colors"
+                        className="h-[40px] px-3 rounded-[12px] bg-[#F5F7F8] hover:bg-[#E5F4F6] text-[13px] font-semibold text-[#071B2B] inline-flex items-center justify-center gap-1.5 transition-colors"
                       >
                         <Eye className="size-3.5 text-[#167D8D]" />
                         Espiar
@@ -607,10 +791,16 @@ export function InteractiveExplorer({
               <QueueAvatarRow count={peekPlace.waitingCount} maxShow={5} />
             </div>
 
-            <div className="flex items-center gap-2 text-[14px] text-[rgba(7,27,43,0.72)]">
+            <div className="flex items-center gap-2 text-[14px] text-[rgba(7,27,43,0.72)] tabular-nums">
               <MapPin className="size-4 text-[#167D8D] shrink-0" />
               <span>
-                {peekPlace.address} · {peekPlace.neighborhood}
+                {peekPlace.address} · {peekPlace.neighborhood} ·{" "}
+                <strong className="text-[#071B2B]">
+                  {peekPlace.displayDistance}
+                </strong>
+                {peekPlace.travelMinutes !== null
+                  ? ` (~${peekPlace.travelMinutes} min de trajeto)`
+                  : ""}
               </span>
             </div>
 

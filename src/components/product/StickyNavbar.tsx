@@ -21,7 +21,7 @@ interface ActiveTicketPill {
   estimatedWait: number;
 }
 
-const NAV_LINKS = [
+const PUBLIC_NAV_LINKS = [
   { href: "/", label: "Explorar", match: (p: string) => p === "/" || p.startsWith("/buscar") },
   { href: "/minha-fila", label: "Minha fila", match: (p: string) => p.startsWith("/minha-fila") },
   { href: "/como-funciona", label: "Como funciona", match: (p: string) => p === "/como-funciona" },
@@ -32,6 +32,17 @@ const NAV_LINKS = [
   },
 ];
 
+const STAFF_NAV_LINKS = [
+  { href: "/", label: "Explorar", match: (p: string) => p === "/" || p.startsWith("/buscar") },
+  { href: "/painel", label: "Painel", match: (p: string) => p === "/painel" },
+  {
+    href: "/painel/configurar",
+    label: "Configurar fila",
+    match: (p: string) =>
+      p.startsWith("/painel/configurar") || p.startsWith("/painel/adicionar"),
+  },
+];
+
 export function StickyNavbar({
   user,
   activePath = "/",
@@ -39,6 +50,7 @@ export function StickyNavbar({
   user: NavUserSummary | null;
   activePath?: string;
 }) {
+  const navLinks = user?.isStaff ? STAFF_NAV_LINKS : PUBLIC_NAV_LINKS;
   const { openSearch } = useCommandSearch();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -101,7 +113,7 @@ export function StickyNavbar({
             {activePill && (
               <Link
                 href="/minha-fila"
-                className="hidden sm:inline-flex items-center gap-2 h-[30px] px-3 rounded-full bg-[#B9E4E8] border border-[#167D8D]/40 text-[12px] font-bold text-[#071B2B] hover:bg-[#A6DCE2] transition-colors tabular-nums"
+                className="hidden sm:inline-flex items-center gap-2 h-[30px] px-3 rounded-full bg-[#B9E4E8] border border-[#167D8D]/40 text-[12px] font-bold text-[#071B2B] hover:bg-[#A6DCE2] transition-colors tabular-nums whitespace-nowrap shrink-0"
               >
                 <LiveDot />
                 <span>
@@ -114,14 +126,14 @@ export function StickyNavbar({
           </div>
 
           {/* Navegação desktop com indicador deslizante */}
-          <nav className="hidden md:flex items-center gap-1 text-[15px]">
-            {NAV_LINKS.map((item) => {
+          <nav className="hidden md:flex items-center gap-1 text-[15px] whitespace-nowrap">
+            {navLinks.map((item) => {
               const active = item.match(activePath);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`relative px-3.5 py-2 rounded-[12px] transition-colors ${
+                  className={`relative px-3.5 py-2 rounded-[12px] whitespace-nowrap transition-colors ${
                     active
                       ? "font-semibold text-[#071B2B]"
                       : "text-[rgba(7,27,43,0.68)] hover:text-[#071B2B]"
@@ -157,22 +169,12 @@ export function StickyNavbar({
 
             <div className="hidden md:flex items-center gap-3">
               {user ? (
-                <>
-                  {user.isStaff && (
-                    <Link
-                      href="/painel"
-                      className="text-[14px] font-semibold text-[#167D8D] hover:underline whitespace-nowrap px-2"
-                    >
-                      Painel
-                    </Link>
-                  )}
-                  <Link
-                    href="/conta"
-                    className="inline-flex items-center justify-center h-[44px] px-5 rounded-[14px] bg-[#B9E4E8] hover:bg-[#A6DCE2] text-[#071B2B] font-semibold text-[14px] transition-colors whitespace-nowrap"
-                  >
-                    {user.name.split(" ")[0]}
-                  </Link>
-                </>
+                <Link
+                  href="/conta"
+                  className="inline-flex items-center justify-center h-[42px] px-5 rounded-full bg-[#B9E4E8] hover:bg-[#A6DCE2] text-[#071B2B] font-semibold text-[14px] transition-colors whitespace-nowrap"
+                >
+                  {user.name.split(" ")[0]}
+                </Link>
               ) : (
                 <>
                   <Link
@@ -227,7 +229,7 @@ export function StickyNavbar({
             </Link>
           )}
 
-          {NAV_LINKS.map((item) => {
+          {navLinks.map((item) => {
             const active = item.match(activePath);
             return (
               <Link

@@ -16,7 +16,7 @@ export default async function HomePage({
 }: {
   searchParams: Promise<{ categoria?: string; cidade?: string; q?: string }>;
 }) {
-  const { categoria = "todas", cidade = "São Paulo, SP", q = "" } =
+  const { categoria = "todas", cidade = "Todas", q = "" } =
     await searchParams;
 
   const [user, categories, cities, places] = await Promise.all([
