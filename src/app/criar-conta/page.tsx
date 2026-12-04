@@ -2,13 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { AuthSplitShell } from "@/components/auth/AuthSplitShell";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { MagneticButton } from "@/components/motion/MagneticButton";
 
 export default function CriarContaPage() {
-  const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -19,6 +17,7 @@ export default function CriarContaPage() {
     e.preventDefault();
     setError(null);
     setLoading(true);
+    let redirecting = false;
 
     try {
       const res = await fetch("/api/auth/register", {
@@ -31,14 +30,14 @@ export default function CriarContaPage() {
         setError(data.error ?? "Não foi possível criar sua conta.");
         return;
       }
-      router.push(
+      redirecting = true;
+      window.location.assign(
         `/confirmar-email?demo=${encodeURIComponent(data.verifyToken ?? "")}`
       );
-      router.refresh();
     } catch {
       setError("Erro de conexão com o servidor.");
     } finally {
-      setLoading(false);
+      if (!redirecting) setLoading(false);
     }
   }
 

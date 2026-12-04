@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
 
 type CardTone = "white" | "soft" | "panel" | "active" | "dark";
 
@@ -24,14 +23,15 @@ export function SpotlightCard({
   tone = "white",
   interactive = true,
   spotlightColor,
+  onClick,
 }: {
   children: React.ReactNode;
   className?: string;
   tone?: CardTone;
   interactive?: boolean;
   spotlightColor?: string;
+  onClick?: () => void;
 }) {
-  const prefersReduced = useReducedMotion();
   const cardRef = useRef<HTMLDivElement>(null);
   const [coords, setCoords] = useState({ x: 0, y: 0, visible: false });
 
@@ -51,23 +51,19 @@ export function SpotlightCard({
     });
   }
 
+  const interactiveClasses = interactive
+    ? "hover:-translate-y-[6px] active:scale-[0.992] transition-[transform,box-shadow,border-color] duration-200 ease-out motion-reduce:hover:translate-y-0"
+    : "transition-[box-shadow,border-color] duration-200";
+
   return (
-    <motion.div
+    <div
       ref={cardRef}
+      onClick={onClick}
       onMouseMove={handleMouseMove}
       onMouseLeave={() => setCoords((prev) => ({ ...prev, visible: false }))}
-      whileHover={
-        interactive && !prefersReduced
-          ? {
-              y: -5,
-              transition: { type: "spring", stiffness: 360, damping: 26 },
-            }
-          : undefined
-      }
-      whileTap={
-        interactive && !prefersReduced ? { scale: 0.992 } : undefined
-      }
-      className={`relative overflow-hidden rounded-[24px] p-[24px] transition-colors duration-200 will-change-transform ${TONE_CLASSES[tone]} ${className}`}
+      className={`relative overflow-hidden rounded-[24px] p-[24px] will-change-transform ${TONE_CLASSES[tone]} ${interactiveClasses} ${
+        onClick ? "cursor-pointer" : ""
+      } ${className}`}
     >
       <div
         aria-hidden="true"
@@ -78,6 +74,6 @@ export function SpotlightCard({
         }}
       />
       <div className="relative z-10 h-full">{children}</div>
-    </motion.div>
+    </div>
   );
 }

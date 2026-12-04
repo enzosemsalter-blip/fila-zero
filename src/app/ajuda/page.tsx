@@ -19,7 +19,7 @@ const FAQ_ITEMS = [
     id: "tempo-real",
     question: "De quanto em quanto tempo a minha posição é atualizada?",
     answer:
-      "A tela Minha Fila consulta o servidor automaticamente a cada 4 segundos e calcula quantas pessoas estão na sua frente com base na ordem de entrada e no ritmo dos últimos atendimentos.",
+      "A tela Minha Fila atualiza automaticamente em tempo real e calcula quantas pessoas estão na sua frente com base na ordem de entrada e no ritmo dos últimos atendimentos.",
   },
   {
     id: "compartilhar",

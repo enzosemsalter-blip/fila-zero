@@ -31,20 +31,20 @@ export function AnimatedListItem({
 }) {
   const prefersReduced = useReducedMotion();
 
-  if (prefersReduced) {
-    return <div className={className}>{children}</div>;
-  }
-
   return (
     <motion.div
       key={itemKey}
-      layout
-      initial={{ opacity: 0, y: 12, scale: 0.98 }}
+      layout={!prefersReduced}
+      initial={prefersReduced ? false : { opacity: 0, y: 12, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.16 } }}
+      exit={
+        prefersReduced
+          ? undefined
+          : { opacity: 0, scale: 0.96, transition: { duration: 0.16 } }
+      }
       transition={{
-        duration: 0.28,
-        delay: Math.min(index * 0.04, 0.2),
+        duration: prefersReduced ? 0 : 0.28,
+        delay: prefersReduced ? 0 : Math.min(index * 0.04, 0.2),
         ease: EASE_OUT,
       }}
       className={className}

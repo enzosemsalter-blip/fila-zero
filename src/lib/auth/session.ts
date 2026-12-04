@@ -1,6 +1,10 @@
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
-import { generateOpaqueToken } from "@/lib/auth/crypto";
+import {
+  generateOpaqueToken,
+  signPayload,
+  verifySignedPayload,
+} from "@/lib/auth/crypto";
 
 export const SESSION_COOKIE_NAME = "fz_session";
 export const GUEST_TICKET_COOKIE_NAME = "fz_guest_ticket";
@@ -21,20 +25,90 @@ export interface SessionUser {
   }[];
 }
 
+interface SignedSessionPayload {
+  sid: string;
+  exp: number;
+  user: {
+    id: number;
+    name: string;
+    email: string;
+    role: string;
+    emailVerifiedAt: string | null;
+    staffEstablishments: SessionUser["staffEstablishments"];
+  };
+}
+
+function mapUserToSessionUser(user: {
+  id: number;
+  name: string;
+  email: string;
+  role: string;
+  emailVerifiedAt: Date | null;
+  staffRoles: {
+    role: string;
+    establishment: { id: number; slug: string; name: string };
+  }[];
+}): SessionUser {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    emailVerifiedAt: user.emailVerifiedAt,
+    staffEstablishments: user.staffRoles.map((sr) => ({
+      establishmentId: sr.establishment.id,
+      establishmentSlug: sr.establishment.slug,
+      establishmentName: sr.establishment.name,
+      role: sr.role,
+    })),
+  };
+}
+
 export async function createUserSession(userId: number): Promise<string> {
-  const sessionId = generateOpaqueToken(32);
+  const sessionId = generateOpaqueToken(24);
   const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
 
-  await prisma.session.create({
-    data: {
-      id: sessionId,
-      userId,
-      expiresAt,
-    },
-  });
+  const [user] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        staffRoles: {
+          include: {
+            establishment: {
+              select: { id: true, slug: true, name: true },
+            },
+          },
+        },
+      },
+    }),
+    prisma.session.create({
+      data: {
+        id: sessionId,
+        userId,
+        expiresAt,
+      },
+    }),
+  ]);
+
+  const sessionUser: SessionUser | null = user
+    ? mapUserToSessionUser(user)
+    : null;
+
+  const cookieValue = sessionUser
+    ? signPayload<SignedSessionPayload>({
+        sid: sessionId,
+        exp: expiresAt.getTime(),
+        user: {
+          ...sessionUser,
+          emailVerifiedAt: sessionUser.emailVerifiedAt
+            ? sessionUser.emailVerifiedAt.toISOString()
+            : null,
+        },
+      })
+    : sessionId;
 
   const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE_NAME, sessionId, {
+  cookieStore.set(SESSION_COOKIE_NAME, cookieValue, {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
@@ -42,15 +116,17 @@ export async function createUserSession(userId: number): Promise<string> {
     secure: process.env.NODE_ENV === "production",
   });
 
-  return sessionId;
+  return cookieValue;
 }
 
 export async function destroySession(): Promise<void> {
   const cookieStore = await cookies();
-  const sessionId = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const raw = cookieStore.get(SESSION_COOKIE_NAME)?.value;
 
-  if (sessionId) {
-    await prisma.session.deleteMany({ where: { id: sessionId } });
+  if (raw) {
+    const signed = verifySignedPayload<SignedSessionPayload>(raw);
+    const sid = signed?.sid ?? raw;
+    await prisma.session.deleteMany({ where: { id: sid } });
   }
 
   cookieStore.delete(SESSION_COOKIE_NAME);
@@ -58,11 +134,81 @@ export async function destroySession(): Promise<void> {
 
 export async function getSessionUser(): Promise<SessionUser | null> {
   const cookieStore = await cookies();
-  const sessionId = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (!sessionId) return null;
+  const raw = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  if (!raw) return null;
 
+  const signed = verifySignedPayload<SignedSessionPayload>(raw);
+
+  if (signed) {
+    if (signed.exp < Date.now()) {
+      await prisma.session.deleteMany({ where: { id: signed.sid } }).catch(() => {});
+      return null;
+    }
+
+    const existing = await prisma.session.findUnique({
+      where: { id: signed.sid },
+      include: {
+        user: {
+          include: {
+            staffRoles: {
+              include: {
+                establishment: {
+                  select: { id: true, slug: true, name: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (existing) {
+      if (existing.expiresAt.getTime() < Date.now()) {
+        await prisma.session.deleteMany({ where: { id: existing.id } });
+        return null;
+      }
+      return mapUserToSessionUser(existing.user);
+    }
+
+    // Fallback stateless HMAC para múltiplas lambdas serverless no Vercel:
+    // busca usuário no SQLite desta instância ou usa claims assinadas válidas.
+    const dbUser = await prisma.user.findUnique({
+      where: { id: signed.user.id },
+      include: {
+        staffRoles: {
+          include: {
+            establishment: {
+              select: { id: true, slug: true, name: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (dbUser) {
+      await prisma.session
+        .create({
+          data: {
+            id: signed.sid,
+            userId: dbUser.id,
+            expiresAt: new Date(signed.exp),
+          },
+        })
+        .catch(() => {});
+      return mapUserToSessionUser(dbUser);
+    }
+
+    return {
+      ...signed.user,
+      emailVerifiedAt: signed.user.emailVerifiedAt
+        ? new Date(signed.user.emailVerifiedAt)
+        : null,
+    };
+  }
+
+  // Compatibilidade com tokens opacos simples gravados apenas em SQLite
   const session = await prisma.session.findUnique({
-    where: { id: sessionId },
+    where: { id: raw },
     include: {
       user: {
         include: {
@@ -84,19 +230,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     return null;
   }
 
-  return {
-    id: session.user.id,
-    name: session.user.name,
-    email: session.user.email,
-    role: session.user.role,
-    emailVerifiedAt: session.user.emailVerifiedAt,
-    staffEstablishments: session.user.staffRoles.map((sr) => ({
-      establishmentId: sr.establishment.id,
-      establishmentSlug: sr.establishment.slug,
-      establishmentName: sr.establishment.name,
-      role: sr.role,
-    })),
-  };
+  return mapUserToSessionUser(session.user);
 }
 
 export async function setGuestTicketCookie(ticketId: number): Promise<void> {

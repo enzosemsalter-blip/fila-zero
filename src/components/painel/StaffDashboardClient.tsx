@@ -589,10 +589,14 @@ export function StaffDashboardClient({
                       </p>
                     </div>
                     <span className="text-[12px] text-[rgba(7,27,43,0.55)] tabular-nums shrink-0">
-                      {new Date(ev.createdAt).toLocaleTimeString("pt-BR", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      {(() => {
+                        const date = new Date(ev.createdAt);
+                        if (Number.isNaN(date.getTime())) return "";
+                        const br = new Date(date.getTime() - 3 * 60 * 60 * 1000);
+                        return `${String(br.getUTCHours()).padStart(2, "0")}:${String(
+                          br.getUTCMinutes()
+                        ).padStart(2, "0")}`;
+                      })()}
                     </span>
                   </div>
                 ))

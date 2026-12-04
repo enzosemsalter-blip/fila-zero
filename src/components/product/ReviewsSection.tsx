@@ -17,6 +17,16 @@ export interface ReviewDTO {
   createdAt: string;
 }
 
+function formatDatePtBr(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const br = new Date(date.getTime() - 3 * 60 * 60 * 1000);
+  const dd = String(br.getUTCDate()).padStart(2, "0");
+  const mm = String(br.getUTCMonth() + 1).padStart(2, "0");
+  const yyyy = br.getUTCFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+
 export function ReviewsSection({
   slug,
   initialRating,
@@ -170,8 +180,8 @@ export function ReviewsSection({
                         {rev.comment}
                       </p>
                     )}
-                    <p className="text-[12px] text-[rgba(7,27,43,0.52)]">
-                      {new Date(rev.createdAt).toLocaleDateString("pt-BR")}
+                    <p className="text-[12px] text-[rgba(7,27,43,0.52)] tabular-nums">
+                      {formatDatePtBr(rev.createdAt)}
                     </p>
                   </SpotlightCard>
                 </AnimatedListItem>

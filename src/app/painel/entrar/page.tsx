@@ -2,13 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { AuthSplitShell } from "@/components/auth/AuthSplitShell";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { MagneticButton } from "@/components/motion/MagneticButton";
 
 export default function PainelEntrarPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errorTitle, setErrorTitle] = useState<string | null>(null);
@@ -20,6 +18,7 @@ export default function PainelEntrarPage() {
     setErrorTitle(null);
     setErrorDetail(null);
     setLoading(true);
+    let redirecting = false;
 
     try {
       const res = await fetch("/api/auth/login", {
@@ -36,13 +35,13 @@ export default function PainelEntrarPage() {
         );
         return;
       }
-      router.push("/painel");
-      router.refresh();
+      redirecting = true;
+      window.location.assign("/painel");
     } catch {
       setErrorTitle("Erro de conexão");
       setErrorDetail("Não foi possível conectar ao servidor.");
     } finally {
-      setLoading(false);
+      if (!redirecting) setLoading(false);
     }
   }
 

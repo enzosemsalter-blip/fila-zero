@@ -87,6 +87,10 @@ export function ServiceCardsInteractive({
           <SpotlightCard
             key={service.id}
             tone="white"
+            onClick={() => {
+              setError(null);
+              setSelectedService(service);
+            }}
             className="p-[22px] flex flex-col gap-4"
           >
             <div className="flex items-start justify-between gap-4">
@@ -111,7 +115,8 @@ export function ServiceCardsInteractive({
               </span>
 
               <MagneticButton
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   setError(null);
                   setSelectedService(service);
                 }}
